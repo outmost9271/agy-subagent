@@ -28,6 +28,8 @@ export interface RunAgyOutcome {
 	result?: AgyResult;
 	init?: Extract<AgyEvent, { event: "init" }>["init"];
 	exitCode: number | null;
+	/** Spawn failure (e.g. ENOENT when the binary is missing); never thrown. */
+	spawnError?: NodeJS.ErrnoException;
 	/** Last lines written to stderr (diagnostics, permission notices, auth errors). */
 	stderrTail: string[];
 	timedOut: boolean;
@@ -71,6 +73,7 @@ export async function runAgyStream(opts: RunAgyOptions): Promise<RunAgyOutcome> 
 
 	let timedOut = false;
 	let aborted = false;
+	let spawnError: NodeJS.ErrnoException | undefined;
 
 	const timer = setTimeout(() => {
 		timedOut = true;
@@ -122,7 +125,10 @@ export async function runAgyStream(opts: RunAgyOptions): Promise<RunAgyOutcome> 
 
 	await new Promise<void>((resolve) => {
 		child.once("close", () => resolve());
-		child.once("error", () => resolve());
+		child.once("error", (err) => {
+			spawnError = err;
+			resolve();
+		});
 	});
 	await Promise.allSettled([stdoutDone, stderrDone]);
 
@@ -130,6 +136,9 @@ export async function runAgyStream(opts: RunAgyOptions): Promise<RunAgyOutcome> 
 	opts.signal?.removeEventListener("abort", onAbort);
 
 	outcome.exitCode = child.exitCode;
+	if (spawnError !== undefined) {
+		outcome.spawnError = spawnError;
+	}
 	outcome.timedOut = timedOut;
 	outcome.aborted = aborted;
 	return outcome;

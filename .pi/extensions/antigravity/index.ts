@@ -17,7 +17,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { runAgyCommand, runAgyStream } from "./lib/process.js";
+import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
+import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
+import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
+import { isSuccessfulStatus } from "./lib/types.js";
 import { describeStep, resolveCwd, toPiUsage } from "./lib/utils.js";
 
 const DEFAULT_TIMEOUT_MIN = 10;
@@ -88,6 +91,15 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		],
 		parameters: AGY_RUN_PARAMS,
 		async execute(_toolCallId, params, signal, onUpdate, ctx) {
+			// Validate inputs before touching the process layer.
+			validatePrompt(params.prompt);
+			if (params.jsonSchema !== undefined) {
+				const check = validateJsonSchema(params.jsonSchema);
+				if (!check.ok) {
+					throw new Error(`agy_run: invalid jsonSchema parameter — ${check.error}.`);
+				}
+			}
+
 			const cwd = resolveCwd(params.cwd, ctx.cwd);
 			const timeoutMin = Math.min(Math.max(params.timeoutMinutes ?? DEFAULT_TIMEOUT_MIN, 1), MAX_TIMEOUT_MIN);
 
@@ -145,6 +157,9 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			if (outcome.aborted) {
 				throw new Error("agy run aborted.");
 			}
+			if (outcome.spawnError?.code === "ENOENT") {
+				throw new Error(formatBinaryNotFound(agyBinary()));
+			}
 			if (outcome.timedOut) {
 				throw new Error(
 					`agy run timed out after ${timeoutMin}m. Partial diagnostics:\n${outcome.stderrTail.join("\n").slice(-1000)}`,
@@ -155,11 +170,11 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			if (!result) {
 				const tail = outcome.stderrTail.join("\n").slice(-1500);
 				throw new Error(
-					`agy exited (code ${outcome.exitCode}) without producing a result. ` +
-						(tail ? `Diagnostics:\n${tail}` : "No diagnostics captured. Is `agy` installed and authenticated?"),
+					`agy exited (code ${outcome.exitCode}) without producing a result. ${diagnoseNoResult(outcome.exitCode, outcome.stderrTail)}` +
+						(tail ? `\nDiagnostics:\n${tail}` : ""),
 				);
 			}
-			if (result.status !== "SUCCESS") {
+			if (!isSuccessfulStatus(result.status)) {
 				throw new Error(
 					`agy run failed (status: ${result.status}, exit code ${outcome.exitCode}).` +
 						(result.error ? `\nError: ${result.error}` : "") +
@@ -221,6 +236,24 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		async execute() {
 			const out = await runAgyCommand(["agents"]);
 			return { content: [{ type: "text", text: out.trim() || "(no custom agents configured)" }], details: {} };
+		},
+	});
+
+	pi.registerTool({
+		name: "agy_doctor",
+		label: "Antigravity Doctor",
+		description:
+			"Diagnose the local Antigravity CLI (agy) setup: binary presence and version, CLI settings file, auth-related " +
+			"environment, and actionable hints. Run this when agy_run fails, before the first run in a new environment, " +
+			"or after upgrading the CLI. Never throws: it reports problems instead.",
+		promptSnippet: "Diagnose the local Antigravity CLI (agy) setup and auth",
+		promptGuidelines: [
+			"Use agy_doctor when agy_run fails with a missing binary, auth or diagnostics error, before fixing blind.",
+		],
+		parameters: AGY_LIST_PARAMS,
+		async execute() {
+			const report = await runDoctor();
+			return { content: [{ type: "text", text: formatDoctorReport(report) }], details: report };
 		},
 	});
 }

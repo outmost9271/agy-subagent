@@ -52,6 +52,17 @@ Comportamento:
 
 Elenchi a basso costo (`agy models`, `agy agents`) per scegliere `model` / `agent` in `agy_run`.
 
+### `agy_doctor`
+
+Diagnostica del setup locale, utilizzabile anche senza `agy` installato o autenticato:
+
+- Presenza del binario (`AGY_BIN`/PATH) e versione (`agy --version`).
+- File di settings `~/.gemini/antigravity-cli/settings.json`: esistenza, `modelProvider`, numero di regole `permissions.allow`, JSON valido.
+- `GEMINI_API_KEY` impostata (mai il valore).
+- Hint azionabili (installazione, auth interattiva, chiave mancante).
+
+Il report completo è in `details` del tool result; usare quando `agy_run` fallisce o prima del primo run.
+
 ## Sicurezza
 
 - Di default `agy` gira senza `--dangerously-skip-permissions`: le azioni non autorizzate sono
@@ -59,6 +70,17 @@ Elenchi a basso costo (`agy models`, `agy agents`) per scegliere `model` / `agen
   `~/.gemini/antigravity-cli/settings.json` (`permissions.allow`).
 - `mode: "plan"` limita l'agente alla sola pianificazione.
 - L'estensione passa il prompt con `--disable-slash-commands` per evitare espansioni impreviste.
+- Input validati prima dello spawn: prompt vuoto/troppo lungo (max 100.000 caratteri) e
+  `jsonSchema` malformato falliscono subito con errore esplicito.
+
+## Troubleshooting rapido
+
+| Sintomo                                          | Causa probabile                      | Azione                                                                                                                |
+| ------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| "binary not found"                               | `agy` non su PATH / `AGY_BIN` errato | Installare agy o impostare `AGY_BIN`; verificare con `agy_doctor`                                                     |
+| Errore con stderr che parla di auth/token/login  | Sessione non autenticata             | Eseguire `agy` interattivo una volta, oppure configurare headless auth (`modelProvider: "gemini"` + `GEMINI_API_KEY`) |
+| "exited without producing a result" senza stderr | Installazione/auth corrotta          | `agy_doctor` per la diagnosi strutturata                                                                              |
+| Notice di permessi soft-denied                   | Azioni non in `permissions.allow`    | Aggiungere regole in `~/.gemini/antigravity-cli/settings.json`                                                        |
 
 ## Note sulla versione CLI
 

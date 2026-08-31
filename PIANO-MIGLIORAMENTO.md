@@ -51,17 +51,17 @@
 
 **Accettazione:** `npm run check` (typecheck + lint + test) verde — 14 test passati.
 
-### Fase 1 — Affidabilità e diagnostica 🟡
+### Fase 1 — Affidabilità e diagnostica 🟡 ✅ _(completata)_
 
-**File coinvolti:** `index.ts`, `lib/process.ts`, `lib/types.ts`, nuovi `lib/config.ts`, `lib/doctor.ts`, `test/*.test.ts`.
+**File coinvolti:** `index.ts`, `lib/process.ts`, `lib/types.ts`, nuovi `lib/diagnostics.ts`, `lib/doctor.ts`, `test/*.test.ts`.
 
-- [ ] Nuovo tool `agy_doctor`: verifica binario (`AGY_BIN`/PATH), versione (`agy --version`), presenza settings (`~/.gemini/antigravity-cli/settings.json`), hint su auth headless. Chiamabile prima di `agy_run`.
-- [ ] Errori azionabili: se lo spawn fallisce con ENOENT → messaggio con istruzioni di installazione; se exit immediato con stderr auth → messaggio "esegui `agy` interattivo una volta".
-- [ ] Tipi più stretti: `AgyResult.status` come union `"SUCCESS" | "ERROR" | "TIMEOUT" | string` con narrowing centralizzato in `lib/types.ts`; mappa `exitCode` → diagnosi.
-- [ ] Validazione `jsonSchema`: `JSON.parse` + controllo minimo (`type: "object"`) in `execute` con errore immediato, prima di spawnare agy.
-- [ ] Sanitizzazione prompt: rifiuto (o warning) per prompt vuoti/solo whitespace; limite lunghezza configurabile.
+- [x] Nuovo tool `agy_doctor`: verifica binario (`AGY_BIN`/PATH), versione (`agy --version`), presenza settings (`~/.gemini/antigravity-cli/settings.json`), hint su auth headless. Mai throw: report anche in `details`.
+- [x] Errori azionabili: spawn ENOENT → istruzioni installazione/`AGY_BIN` (`formatBinaryNotFound`); exit senza risultato con stderr auth → messaggio "esegui `agy` interattivo una volta" (`diagnoseNoResult`).
+- [x] Tipi più stretti: `AgyStatus` union (`"SUCCESS" | "ERROR" | "TIMEOUT" | "CANCELLED" | string`) con narrowing centralizzato `isSuccessfulStatus` in `lib/types.ts`; `spawnError` catturato in `RunAgyOutcome`.
+- [x] Validazione `jsonSchema`: `JSON.parse` + controllo minimo (oggetto, `type: "object"`) in `execute` con errore immediato, prima di spawnare agy (`validateJsonSchema`).
+- [x] Sanitizzazione prompt: rifiuto per prompt vuoti/solo whitespace; limite `MAX_PROMPT_CHARS = 100.000` (configurabile dalla Fase 4).
 
-**Accettazione:** test unitari su validazione schema e narrowing status; `agy_doctor` usabile senza sessione autenticata (riporta lo stato, non crasha).
+**Accettazione:** 35 test verdi (schema/prompt, diagnosi errori, parsing settings, narrowing status); `agy_doctor` verificato con smoke test sull'installazione reale (`agy 1.1.22`).
 
 ### Fase 2 — UX: streaming ricco e rendering custom 🔴
 

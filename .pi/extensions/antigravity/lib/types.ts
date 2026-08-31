@@ -12,9 +12,21 @@ export interface AgyUsage {
 	total_tokens: number;
 }
 
+/**
+ * Terminal status of a headless run. Known values are enumerated for
+ * autocomplete/narrowing; unknown future values are still accepted (the CLI
+ * may add statuses between versions). Centralize narrowing on
+ * `isSuccessfulStatus`, never on raw string comparison.
+ */
+export type AgyStatus = "SUCCESS" | "ERROR" | "TIMEOUT" | "CANCELLED" | (string & Record<never, never>);
+
+export function isSuccessfulStatus(status: AgyStatus): boolean {
+	return status === "SUCCESS";
+}
+
 export interface AgyResult {
 	conversation_id: string;
-	status: string;
+	status: AgyStatus;
 	response: string;
 	error?: string;
 	duration_seconds: number;
