@@ -1,0 +1,149 @@
+# Piano di miglioramento — Estensione pi "antigravity"
+
+> Estensione project-local in `.pi/extensions/antigravity/` che registra l'Antigravity CLI
+> di Google (`agy`) come sub-agente esterno di pi (tool `agy_run`, `agy_models`, `agy_agents`).
+
+## 1. Stato attuale (analisi)
+
+**Punti di forza:**
+
+- Architettura pulita: `index.ts` (tool + parametri), `lib/process.ts` (spawn/NDJSON), `lib/types.ts` (protocollo stream-json).
+- Abort/timeout robusti: kill dell'intero albero processi (Windows via `taskkill /T /F`).
+- Mapping dell'usage token verso pi, strip del prefisso `@` nei path, notice di permessi soft-denied.
+
+**Criticità individuate:**
+
+| # | Problema | Impatto |
+|---|---|---|
+| A1 | Nessuna infrastruttura di build/test/lint (`package.json` assente, `tsconfig.json` con path assoluti macchina-specifici) | Non testabile, non portabile |
+| A2 | `agy` mancante/non autenticato produce errori generici ("exited without producing a result") | DX scadente |
+| A3 | `describeStep` mostra solo step `DONE`: nessun feedback durante step lunghi, nessun output dei tool agy | UX opaca su run lunghi |
+| A4 | Nessun rendering custom (`renderCall`/`renderResult`): output agy mostrato come muro di testo | UX |
+| A5 | `conversationId` solo nel testo del risultato: nessuna memoria tra turni (reti solo via prompt del modello) | Multi-turn fragile |
+| A6 | `jsonSchema` passato come stringa senza validazione preliminare; errori emergono solo a runtime lato agy | Debug difficile |
+| A7 | Nessuna configurazione di progetto (model/effort/timeout default; guardia su `skipPermissions`) | Ripetitività + rischio |
+| A8 | Run paralleli `agy_run` sullo stesso cwd possono sovrascriversi i file a vicenda (nessun lock/warning) | Correttezza |
+| A9 | `status` in `AgyResult` è stringa libera; gestione errori basata su stringhe | Fragilità a upgrade CLI |
+| A10 | README carente di troubleshooting (auth headless, AGY_BIN, issue upstream) | Onboarding |
+
+## 2. Obiettivi
+
+1. Rendere l'estensione **testabile e portabile** (build, lint, test, tsconfig relativo).
+2. Migliorare **affidabilità** (diagnostica, validazione input, tipi più stretti).
+3. Migliorare **UX in TUI** (streaming ricco, rendering custom, progress).
+4. Rendere il **multi-turn** affidabile (memoria conversazioni via `details`).
+5. Aggiungere **configurazione di progetto** e guardie di sicurezza.
+6. Gestire il **parallelismo** in sicurezza.
+
+## 3. Fasi di lavoro
+
+> Ogni fase è consegnabile in un commit (o PR) separato e lascia il repo in stato verde.
+> Stima di sforzo indicativa: 🟢 <½ giornata · 🟡 ~1 giornata · 🔴 ≥2 giorni.
+
+### Fase 0 — Infrastruttura di base 🟢
+
+**File coinvolti:** `package.json` (nuovo), `tsconfig.json`, `.gitignore`, `eslint.config.js`, `vitest.config.ts`.
+
+- [ ] `package.json` con script: `typecheck` (tsc --noEmit), `test` (vitest), `lint` (eslint + prettier).
+- [ ] `tsconfig.json` portabile: risolvere i tipi di pi via `node_modules` locali (`npm i -D @earendil-works/pi-coding-agent` o path configurabile da env `PI_INSTALL_DIR`) invece di path assoluti `C:/ProgramData/...`.
+- [ ] `.gitignore` (node_modules, dist, .env, log).
+- [ ] Setup vitest con test di fumo su `resolveCwd` e `describeStep` (funzioni pure, nessuna dipendenza da `agy`).
+
+**Accettazione:** `npm run typecheck && npm test && npm run lint` verdi su macchina pulita.
+
+### Fase 1 — Affidabilità e diagnostica 🟡
+
+**File coinvolti:** `index.ts`, `lib/process.ts`, `lib/types.ts`, nuovi `lib/config.ts`, `lib/doctor.ts`, `test/*.test.ts`.
+
+- [ ] Nuovo tool `agy_doctor`: verifica binario (`AGY_BIN`/PATH), versione (`agy --version`), presenza settings (`~/.gemini/antigravity-cli/settings.json`), hint su auth headless. Chiamabile prima di `agy_run`.
+- [ ] Errori azionabili: se lo spawn fallisce con ENOENT → messaggio con istruzioni di installazione; se exit immediato con stderr auth → messaggio "esegui `agy` interattivo una volta".
+- [ ] Tipi più stretti: `AgyResult.status` come union `"SUCCESS" | "ERROR" | "TIMEOUT" | string` con narrowing centralizzato in `lib/types.ts`; mappa `exitCode` → diagnosi.
+- [ ] Validazione `jsonSchema`: `JSON.parse` + controllo minimo (`type: "object"`) in `execute` con errore immediato, prima di spawnare agy.
+- [ ] Sanitizzazione prompt: rifiuto (o warning) per prompt vuoti/solo whitespace; limite lunghezza configurabile.
+
+**Accettazione:** test unitari su validazione schema e narrowing status; `agy_doctor` usabile senza sessione autenticata (riporta lo stato, non crasha).
+
+### Fase 2 — UX: streaming ricco e rendering custom 🔴
+
+**File coinvolti:** `index.ts` (+ nuovo `lib/render.ts`), `lib/process.ts`.
+
+- [ ] Surfacing degli step `ACTIVE` con **throttle** (max ~1 update/500ms o su cambio step_index): `[agy] step 3/– · edit · running…`.
+- [ ] Preview dell'output dei tool agy (da `step_update.tool_info.output`, troncato) a step `DONE`.
+- [ ] Contatore di progresso: `turn k`, token totali finora (da `usage` cumulativo), durata corrente.
+- [ ] `renderCall`: header compatto — prompt (troncato), cwd, model, effort, mode.
+- [ ] `renderResult`: per lo stato finale — ✅/❌, risposta principale, footer con `conversationId`/turni/durata/token; sezione espandibile con stderr tail e notice. Uso di `context.state` per riuso del componente tra render.
+- [ ] Rimozione dai contenuti testuali delle ridondanze ora coperte dal rendering (mantenendo `conversationId` nel testo per i modelli).
+
+**Accettazione:** run reale in TUI con progress visibile durante step lunghi; nessun flood di update (verifica throttle con test con finto stream NDJSON).
+
+### Fase 3 — Memoria delle conversazioni 🟡
+
+**File coinvolti:** `index.ts` (+ `lib/conversations.ts`).
+
+- [ ] Persistenza dello stato in `details` (pattern ufficiale di pi): mappa `cwd → { lastConversationId, lastModel, ts }` ricostruita da `sessionManager.getBranch()` su `session_start` per supportare branch/fork.
+- [ ] `continueLast: true` usa la conversazione più recente **dello stesso cwd**; se assente, errore esplicito ("no previous conversation for this cwd").
+- [ ] Riepilogo in output: "resumed conversation <id> (N turni precedenti)".
+- [ ] (Opzionale) tool `agy_history`: elenca le conversazioni note nella sessione corrente con cwd/model/status.
+
+**Accettazione:** doppio `agy_run` con `continueLast` in una sessione ripristinata da fork continua la conversazione corretta (test con sessione sintetica).
+
+### Fase 4 — Configurazione di progetto 🟡
+
+**File coinvolti:** nuovo `lib/config.ts`, `index.ts`, `README.md`.
+
+- [ ] Lettura opzionale di `.pi/antigravity.json` (validato con typebox):
+
+  ```jsonc
+  {
+    "defaults": { "model": "gemini-3.7-flash-high", "effort": "medium", "timeoutMinutes": 20 },
+    "security": { "allowSkipPermissions": false, "maxTimeoutMinutes": 60 },
+    "streaming": { "stepThrottleMs": 500, "showToolOutput": true }
+  }
+  ```
+
+- [ ] Precedenza: parametri espliciti del tool > config di progetto > default built-in.
+- [ ] `skipPermissions: true` fallisce con errore chiaro se `security.allowSkipPermissions` non è `true` in config (double opt-in).
+- [ ] `maxTimeoutMinutes` come hard cap che vincola anche il parametro del chiamante.
+- [ ] Cache della config con invalidazione su mtime; config mancante/invalida → warning una tantum + default.
+
+**Accettazione:** test su merge dei default e su double opt-in di `skipPermissions`.
+
+### Fase 5 — Parallelismo sicuro 🟢
+
+**File coinvolti:** `index.ts`, `lib/process.ts`.
+
+- [ ] Lock per-cwd in-process (`Map<cwd, Promise>`): un secondo `agy_run` sullo stesso cwd attende o fallisce subito con messaggio esplicito (configurabile in `antigravity.json`).
+- [ ] Warning nella documentazione e nei `promptGuidelines` già allineati; aggiornare il testo del tool `agy_run`.
+- [ ] (Opzionale, solo se richiesto) modalità `worktree: true` che crea un git worktree temporaneo per run isolati e riporta i diff al termine.
+
+**Accettazione:** due `agy_run` concorrenti sullo stesso cwd non si sovrappongono (test con lock simulato).
+
+### Fase 6 — Docs, QA e release 🟢
+
+**File coinvolti:** `README.md`, `CHANGELOG.md`.
+
+- [ ] README: sezione Troubleshooting (ENOENT, auth headless/GEMINI_API_KEY, permessi soft-denied, timeout), matrice versioni CLI testate, esempi di `antigravity.json`.
+- [ ] `CHANGELOG.md` con versionamento semantico a partire da `0.2.0`.
+- [ ] Passaggio finale: `typecheck + lint + test` verdi, smoke test manuale end-to-end con `agy` reale (`agy_doctor`, run semplice, run con `continueLast`, run con timeout).
+
+**Accettazione:** smoke test completato e annotato in CHANGELOG.
+
+## 4. Ordine e dipendenze
+
+```
+Fase 0 ──► Fase 1 ──► Fase 2 ──► Fase 6
+                └──► Fase 3 ──┘
+                 └─► Fase 4 ──► Fase 5 ──┘
+```
+
+- Fasi 2 e 3 possono procedere in parallelo dopo la Fase 1 (file quasi disgiunti).
+- Fase 4 precede la 5 (la lock-policy vive in `antigravity.json`).
+
+## 5. Rischi e mitigazioni
+
+| Rischio | Mitigazione |
+|---|---|
+| Protocollo NDJSON di `agy` cambia tra versioni CLI | Tipi tolleranti (`status: string` + narrowing), smoke test in Fase 6, caveat in README (come già fatto per 1.1.22) |
+| API di rendering TUI di pi in evoluzione | Incapsulare il rendering in `lib/render.ts`; fallback al rendering di default se l'API cambia |
+| Flood di update blocca la TUI su run lunghi | Throttle hard lato estensione + test con stream sintetico |
+| Path assoluti in tsconfig su altre macchine | Fase 0 rende la risoluzione tipi relativa/configurabile prima di qualsiasi altro lavoro |
