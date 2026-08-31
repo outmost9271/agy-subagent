@@ -13,18 +13,18 @@
 
 **Criticità individuate:**
 
-| # | Problema | Impatto |
-|---|---|---|
-| A1 | Nessuna infrastruttura di build/test/lint (`package.json` assente, `tsconfig.json` con path assoluti macchina-specifici) | Non testabile, non portabile |
-| A2 | `agy` mancante/non autenticato produce errori generici ("exited without producing a result") | DX scadente |
-| A3 | `describeStep` mostra solo step `DONE`: nessun feedback durante step lunghi, nessun output dei tool agy | UX opaca su run lunghi |
-| A4 | Nessun rendering custom (`renderCall`/`renderResult`): output agy mostrato come muro di testo | UX |
-| A5 | `conversationId` solo nel testo del risultato: nessuna memoria tra turni (reti solo via prompt del modello) | Multi-turn fragile |
-| A6 | `jsonSchema` passato come stringa senza validazione preliminare; errori emergono solo a runtime lato agy | Debug difficile |
-| A7 | Nessuna configurazione di progetto (model/effort/timeout default; guardia su `skipPermissions`) | Ripetitività + rischio |
-| A8 | Run paralleli `agy_run` sullo stesso cwd possono sovrascriversi i file a vicenda (nessun lock/warning) | Correttezza |
-| A9 | `status` in `AgyResult` è stringa libera; gestione errori basata su stringhe | Fragilità a upgrade CLI |
-| A10 | README carente di troubleshooting (auth headless, AGY_BIN, issue upstream) | Onboarding |
+| #   | Problema                                                                                                                 | Impatto                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| A1  | Nessuna infrastruttura di build/test/lint (`package.json` assente, `tsconfig.json` con path assoluti macchina-specifici) | Non testabile, non portabile |
+| A2  | `agy` mancante/non autenticato produce errori generici ("exited without producing a result")                             | DX scadente                  |
+| A3  | `describeStep` mostra solo step `DONE`: nessun feedback durante step lunghi, nessun output dei tool agy                  | UX opaca su run lunghi       |
+| A4  | Nessun rendering custom (`renderCall`/`renderResult`): output agy mostrato come muro di testo                            | UX                           |
+| A5  | `conversationId` solo nel testo del risultato: nessuna memoria tra turni (reti solo via prompt del modello)              | Multi-turn fragile           |
+| A6  | `jsonSchema` passato come stringa senza validazione preliminare; errori emergono solo a runtime lato agy                 | Debug difficile              |
+| A7  | Nessuna configurazione di progetto (model/effort/timeout default; guardia su `skipPermissions`)                          | Ripetitività + rischio       |
+| A8  | Run paralleli `agy_run` sullo stesso cwd possono sovrascriversi i file a vicenda (nessun lock/warning)                   | Correttezza                  |
+| A9  | `status` in `AgyResult` è stringa libera; gestione errori basata su stringhe                                             | Fragilità a upgrade CLI      |
+| A10 | README carente di troubleshooting (auth headless, AGY_BIN, issue upstream)                                               | Onboarding                   |
 
 ## 2. Obiettivi
 
@@ -40,16 +40,16 @@
 > Ogni fase è consegnabile in un commit (o PR) separato e lascia il repo in stato verde.
 > Stima di sforzo indicativa: 🟢 <½ giornata · 🟡 ~1 giornata · 🔴 ≥2 giorni.
 
-### Fase 0 — Infrastruttura di base 🟢
+### Fase 0 — Infrastruttura di base 🟢 ✅ _(completata)_
 
 **File coinvolti:** `package.json` (nuovo), `tsconfig.json`, `.gitignore`, `eslint.config.js`, `vitest.config.ts`.
 
-- [ ] `package.json` con script: `typecheck` (tsc --noEmit), `test` (vitest), `lint` (eslint + prettier).
-- [ ] `tsconfig.json` portabile: risolvere i tipi di pi via `node_modules` locali (`npm i -D @earendil-works/pi-coding-agent` o path configurabile da env `PI_INSTALL_DIR`) invece di path assoluti `C:/ProgramData/...`.
-- [ ] `.gitignore` (node_modules, dist, .env, log).
-- [ ] Setup vitest con test di fumo su `resolveCwd` e `describeStep` (funzioni pure, nessuna dipendenza da `agy`).
+- [x] `package.json` con script: `typecheck` (tsc --noEmit), `test` (vitest), `lint` (eslint + prettier) + script aggregato `check`.
+- [x] `tsconfig.json` portabile: risoluzione dei tipi di pi via `node_modules` (`devDependencies`: `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `typebox`, `@types/node`) al posto dei path assoluti `C:/ProgramData/...`; aggiunti `noUncheckedIndexedAccess` ed `exactOptionalPropertyTypes`.
+- [x] `.gitignore` (node_modules, dist, .env, log).
+- [x] Setup vitest con test di fumo su `resolveCwd`, `describeStep` e `toPiUsage` (estrette in `lib/utils.ts`, funzioni pure).
 
-**Accettazione:** `npm run typecheck && npm test && npm run lint` verdi su macchina pulita.
+**Accettazione:** `npm run check` (typecheck + lint + test) verde — 14 test passati.
 
 ### Fase 1 — Affidabilità e diagnostica 🟡
 
@@ -95,9 +95,9 @@
 
   ```jsonc
   {
-    "defaults": { "model": "gemini-3.7-flash-high", "effort": "medium", "timeoutMinutes": 20 },
-    "security": { "allowSkipPermissions": false, "maxTimeoutMinutes": 60 },
-    "streaming": { "stepThrottleMs": 500, "showToolOutput": true }
+  	"defaults": { "model": "gemini-3.7-flash-high", "effort": "medium", "timeoutMinutes": 20 },
+  	"security": { "allowSkipPermissions": false, "maxTimeoutMinutes": 60 },
+  	"streaming": { "stepThrottleMs": 500, "showToolOutput": true },
   }
   ```
 
@@ -141,9 +141,9 @@ Fase 0 ──► Fase 1 ──► Fase 2 ──► Fase 6
 
 ## 5. Rischi e mitigazioni
 
-| Rischio | Mitigazione |
-|---|---|
+| Rischio                                            | Mitigazione                                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Protocollo NDJSON di `agy` cambia tra versioni CLI | Tipi tolleranti (`status: string` + narrowing), smoke test in Fase 6, caveat in README (come già fatto per 1.1.22) |
-| API di rendering TUI di pi in evoluzione | Incapsulare il rendering in `lib/render.ts`; fallback al rendering di default se l'API cambia |
-| Flood di update blocca la TUI su run lunghi | Throttle hard lato estensione + test con stream sintetico |
-| Path assoluti in tsconfig su altre macchine | Fase 0 rende la risoluzione tipi relativa/configurabile prima di qualsiasi altro lavoro |
+| API di rendering TUI di pi in evoluzione           | Incapsulare il rendering in `lib/render.ts`; fallback al rendering di default se l'API cambia                      |
+| Flood di update blocca la TUI su run lunghi        | Throttle hard lato estensione + test con stream sintetico                                                          |
+| Path assoluti in tsconfig su altre macchine        | Fase 0 rende la risoluzione tipi relativa/configurabile prima di qualsiasi altro lavoro                            |

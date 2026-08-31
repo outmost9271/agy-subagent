@@ -19,7 +19,7 @@ export interface RunAgyOptions {
 	/** Hard wall-clock limit; the process tree is killed when exceeded. */
 	timeoutMs: number;
 	/** Abort signal (e.g. user pressing Ctrl+C in pi). */
-	signal?: AbortSignal;
+	signal?: AbortSignal | undefined;
 	/** Called for every parsed NDJSON event. */
 	onEvent?: (event: AgyEvent) => void;
 }

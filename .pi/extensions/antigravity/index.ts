@@ -15,12 +15,10 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { Usage } from "@earendil-works/pi-ai";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { isAbsolute, resolve } from "node:path";
 import { runAgyCommand, runAgyStream } from "./lib/process.js";
-import type { AgyEvent, AgyUsage } from "./lib/types.js";
+import { describeStep, resolveCwd, toPiUsage } from "./lib/utils.js";
 
 const DEFAULT_TIMEOUT_MIN = 10;
 const MAX_TIMEOUT_MIN = 120;
@@ -45,9 +43,7 @@ const AGY_RUN_PARAMS = Type.Object({
 			description: "Agent execution mode. 'plan' restricts the agent to planning without edits.",
 		}),
 	),
-	agent: Type.Optional(
-		Type.String({ description: "Custom Antigravity agent name for this run (see agy_agents)." }),
-	),
+	agent: Type.Optional(Type.String({ description: "Custom Antigravity agent name for this run (see agy_agents)." })),
 	conversationId: Type.Optional(
 		Type.String({ description: "Resume a previous agy conversation by ID (from a previous run's details)." }),
 	),
@@ -74,64 +70,6 @@ const AGY_RUN_PARAMS = Type.Object({
 });
 
 const AGY_LIST_PARAMS = Type.Object({});
-
-function toPiUsage(u: AgyUsage | undefined): Usage {
-	const input = u?.input_tokens ?? 0;
-	const output = u?.output_tokens ?? 0;
-	const cacheRead = u?.cache_read_tokens ?? 0;
-	return {
-		input,
-		output,
-		cacheRead,
-		cacheWrite: 0,
-		reasoning: u?.thinking_tokens,
-		totalTokens: u?.total_tokens ?? input + output,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-	};
-}
-
-function resolveCwd(requested: string | undefined, sessionCwd: string): string {
-	// Some models prefix tool paths with '@'; strip it like built-in tools do.
-	let candidate = (requested ?? "").trim();
-	if (candidate.startsWith("@")) {
-		candidate = candidate.slice(1).trim();
-	}
-	if (!candidate) {
-		return sessionCwd;
-	}
-	return isAbsolute(candidate) ? candidate : resolve(sessionCwd, candidate);
-}
-
-function describeStep(event: AgyEvent): string | undefined {
-	if (event.event !== "step_update") {
-		return undefined;
-	}
-	const s = event.step_update;
-	if (s.state !== "DONE") {
-		return undefined;
-	}
-	if (s.step_type === "tool" && s.tool_name) {
-		const cmd = s.tool_info?.parameters;
-		let summary = "";
-		if (cmd) {
-			const first =
-				(cmd.CommandLine as string) ?? (cmd.command as string) ?? (cmd.path as string) ?? undefined;
-			summary = typeof first === "string" ? ` ${first.slice(0, 100)}` : "";
-		}
-		return `[agy] step ${s.step_index} · ${s.tool_name}${summary}`;
-	}
-	if (s.step_type === "agent_response") {
-		const out = s.usage?.output_tokens;
-		return `[agy] step ${s.step_index} · response${out ? ` (${out} out tok)` : ""}`;
-	}
-	if (s.step_type === "checkpoint") {
-		return undefined; // Not useful to surface.
-	}
-	if (s.step_type === "user_input") {
-		return undefined;
-	}
-	return `[agy] step ${s.step_index} · ${s.step_type}`;
-}
 
 export default function antigravityExtension(pi: ExtensionAPI) {
 	pi.registerTool({

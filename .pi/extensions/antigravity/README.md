@@ -27,18 +27,18 @@ agy -p <prompt> --output-format stream-json --disable-slash-commands --print-tim
 
 Parametri principali:
 
-| Parametro | Descrizione |
-|---|---|
-| `prompt` | Task completo e autonomo (contesto, percorsi, deliverable) |
-| `cwd` | Directory di lavoro del run (default: directory di sessione pi) |
-| `model` | Slug modello (vedi tool `agy_models`) |
-| `effort` | `low` / `medium` / `high` |
-| `mode` | `accept-edits` / `plan` |
-| `agent` | Custom agent Antigravity (vedi tool `agy_agents`) |
-| `conversationId` / `continueLast` | Riprende una conversazione agy precedente |
-| `jsonSchema` | Schema JSON per output strutturato (`details.structuredOutput`) |
-| `timeoutMinutes` | Limite wall-clock (default 10, max 120); il processo viene killato |
-| `skipPermissions` | **Pericoloso**: abilita `--dangerously-skip-permissions`. Default `false` |
+| Parametro                         | Descrizione                                                               |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `prompt`                          | Task completo e autonomo (contesto, percorsi, deliverable)                |
+| `cwd`                             | Directory di lavoro del run (default: directory di sessione pi)           |
+| `model`                           | Slug modello (vedi tool `agy_models`)                                     |
+| `effort`                          | `low` / `medium` / `high`                                                 |
+| `mode`                            | `accept-edits` / `plan`                                                   |
+| `agent`                           | Custom agent Antigravity (vedi tool `agy_agents`)                         |
+| `conversationId` / `continueLast` | Riprende una conversazione agy precedente                                 |
+| `jsonSchema`                      | Schema JSON per output strutturato (`details.structuredOutput`)           |
+| `timeoutMinutes`                  | Limite wall-clock (default 10, max 120); il processo viene killato        |
+| `skipPermissions`                 | **Pericoloso**: abilita `--dangerously-skip-permissions`. Default `false` |
 
 Comportamento:
 
@@ -55,7 +55,7 @@ Elenchi a basso costo (`agy models`, `agy agents`) per scegliere `model` / `agen
 ## Sicurezza
 
 - Di default `agy` gira senza `--dangerously-skip-permissions`: le azioni non autorizzate sono
-  *soft-denied* da agy (notice in `details.softDeniedNotices`), salvo regole in
+  _soft-denied_ da agy (notice in `details.softDeniedNotices`), salvo regole in
   `~/.gemini/antigravity-cli/settings.json` (`permissions.allow`).
 - `mode: "plan"` limita l'agente alla sola pianificazione.
 - L'estensione passa il prompt con `--disable-slash-commands` per evitare espansioni impreviste.
@@ -64,3 +64,20 @@ Elenchi a basso costo (`agy models`, `agy agents`) per scegliere `model` / `agen
 
 Testato con `agy 1.1.22`. Caveat noti (da riverificare a ogni update): issue upstream su
 headless/permissions (#45, #548).
+
+## Sviluppo
+
+Il workspace è configurato per typecheck, lint e test dell'estensione:
+
+```bash
+npm install        # setup una tantum
+npm run check      # typecheck + lint + test
+npm run test:watch # test in watch mode
+npm run format     # prettier
+```
+
+- Typecheck: `tsconfig.json` risolve i tipi di pi/pi-ai/typebox dalle `devDependencies`
+  (versioni agganciate a quelle distribuite con `@earendil-works/pi-coding-agent`).
+- Test: vitest su funzioni pure in `lib/utils.ts` (`test/utils.test.ts`).
+- Le funzioni con side effect (spawn processi) vivono in `lib/process.ts` e non sono testate
+  in unit: coperte da smoke test manuali con la CLI reale (vedi piano, Fase 6).
