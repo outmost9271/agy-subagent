@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="it" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- Primary Meta Tags -->
+  <title>Nebula Analytics — Piattaforma di Real-Time Product Analytics</title>
+  <meta name="title" content="Nebula Analytics — Piattaforma di Real-Time Product Analytics">
+  <meta name="description" content="Vedi il tuo prodotto in tempo reale. Nebula Analytics cattura milioni di eventi al secondo e li trasforma in insight immediati su funnel, retention e comportamenti utente.">
+  <meta name="keywords" content="product analytics, real-time analytics, SaaS, funnel analysis, cohort retention, session replay, GDPR analytics">
+  <meta name="author" content="Nebula Analytics Inc.">
+  <meta name="theme-color" content="#0B0E1A">
+  <link rel="canonical" href="https://nebula.analytics.io/">
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://nebula.analytics.io/">
+  <meta property="og:title" content="Nebula Analytics — See your product in real time">
+  <meta property="og:description" content="Analytics in tempo reale per team di prodotto moderni. Zero latenza, funnel istantanei e privacy integrata nativamente.">
+  <meta property="og:image" content="https://nebula.analytics.io/og-image.png">
+
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image">
+  <meta property="twitter:url" content="https://nebula.analytics.io/">
+  <meta property="twitter:title" content="Nebula Analytics — See your product in real time">
+  <meta property="twitter:description" content="Analytics in tempo reale per team di prodotto moderni. Zero latenza, funnel istantanei e privacy integrata nativamente.">
+  <meta property="twitter:image" content="https://nebula.analytics.io/og-image.png">
+
+  <!-- Favicon SVG Data URI -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%237C5CFF'/%3E%3Cstop offset='100%25' stop-color='%2300D4FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='14' fill='%23131829' stroke='url(%23g)' stroke-width='2'/%3E%3Cellipse cx='16' cy='16' rx='10' ry='4' fill='none' stroke='url(%23g)' stroke-width='1.5' transform='rotate(-25 16 16)'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='url(%23g)'/%3E%3C/svg%3E">
+
+  <!-- Google Fonts: Sora (Headings) & Inter (Body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="theme-dark">
+
+  <!-- Skip Link for Accessibility -->
+  <a href="#main-content" class="skip-link">Salta al contenuto principale</a>
+
+  <!-- Custom Cursor (Desktop Only) -->
+  <div class="custom-cursor" id="customCursor" aria-hidden="true">
+    <div class="custom-cursor__dot"></div>
+    <div class="custom-cursor__ring"></div>
+  </div>
+
+  <!-- Cosmic Background Glow Overlays -->
+  <div class="cosmic-bg" aria-hidden="true">
+    <div class="cosmic-bg__orb cosmic-bg__orb--1"></div>
+    <div class="cosmic-bg__orb cosmic-bg__orb--2"></div>
+    <div class="cosmic-bg__orb cosmic-bg__orb--3"></div>
+    <div class="cosmic-bg__grid"></div>
+  </div>
+
+  <!-- =========================================================================
+       1. HEADER & NAVBAR
+       ========================================================================= -->
+  <header class="header" id="navbar">
+    <div class="container header__container">
+      <!-- Logo -->
+      <a href="#" class="logo" aria-label="Nebula Analytics - Torna alla home">
+        <div class="logo__icon-wrapper" aria-hidden="true">
+          <svg class="logo__icon" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="logo-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#7C5CFF" />
+                <stop offset="100%" stop-color="#00D4FF" />
+              </linearGradient>
+              <filter id="logo-glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+            <circle cx="18" cy="18" r="15" stroke="url(#logo-grad)" stroke-width="1.5" stroke-opacity="0.4" stroke-dasharray="3 3"/>
+            <ellipse cx="18" cy="18" rx="13" ry="5.5" stroke="url(#logo-grad)" stroke-width="2" transform="rotate(-30 18 18)" />
+            <circle cx="18" cy="18" r="4.5" fill="url(#logo-grad)" filter="url(#logo-glow)" />
+            <circle cx="26" cy="13.5" r="1.8" fill="#00D4FF" />
+          </svg>
+        </div>
+        <span class="logo__text">Nebula <span class="logo__subtext">Analytics</span></span>
+      </a>
+
+      <!-- Desktop Navigation Links (Scroll-Spy) -->
+      <nav class="nav" aria-label="Navigazione principale">
+        <ul class="nav__list">
+          <li class="nav__item"><a href="#features" class="nav__link" data-nav-link>Funzionalità</a></li>
+          <li class="nav__item"><a href="#how-it-works" class="nav__link" data-nav-link>Come funziona</a></li>
+          <li class="nav__item"><a href="#pricing" class="nav__link" data-nav-link>Prezzi</a></li>
+          <li class="nav__item"><a href="#testimonials" class="nav__link" data-nav-link>Testimonianze</a></li>
+          <li class="nav__item"><a href="#faq" class="nav__link" data-nav-link>FAQ</a></li>
+        </ul>
+      </nav>
+
+      <!-- Header Action CTA -->
+      <div class="header__actions">
+        <a href="#pricing" class="btn btn--primary btn--sm header__cta" data-cursor="hover">
+          <span>Inizia gratis</span>
+          <svg class="btn__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+
+        <!-- Hamburger Button (Mobile) -->
+        <button class="hamburger" id="hamburgerBtn" aria-label="Apri menu di navigazione" aria-expanded="false" aria-controls="mobileDrawer">
+          <span class="hamburger__line hamburger__line--1"></span>
+          <span class="hamburger__line hamburger__line--2"></span>
+          <span class="hamburger__line hamburger__line--3"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Drawer Overlay -->
+    <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+      <div class="mobile-drawer__content">
+        <ul class="mobile-drawer__list">
+          <li class="mobile-drawer__item"><a href="#features" class="mobile-drawer__link">Funzionalità</a></li>
+          <li class="mobile-drawer__item"><a href="#how-it-works" class="mobile-drawer__link">Come funziona</a></li>
+          <li class="mobile-drawer__item"><a href="#pricing" class="mobile-drawer__link">Prezzi</a></li>
+          <li class="mobile-drawer__item"><a href="#testimonials" class="mobile-drawer__link">Testimonianze</a></li>
+          <li class="mobile-drawer__item"><a href="#faq" class="mobile-drawer__link">FAQ</a></li>
+        </ul>
+        <div class="mobile-drawer__footer">
+          <a href="#pricing" class="btn btn--primary btn--full mobile-drawer__cta">
+            <span>Inizia prova gratuita</span>
+            <svg class="btn__icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       MAIN CONTENT
+       ========================================================================= -->
+  <main id="main-content">
+
+    <!-- =======================================================================
+         2. HERO SECTION
+         ======================================================================= -->
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <div class="container hero__container">
+        
+        <!-- Hero Copy / Content -->
+        <div class="hero__content" data-reveal>
+          <div class="badge badge--glow">
+            <span class="badge__indicator"></span>
+            <span class="badge__text">Nebula 2.0 è ora disponibile • Streaming Engine v2</span>
+          </div>
+
+          <h1 class="hero__title" id="hero-title">
+            Vedi il tuo prodotto <br>
+            <span class="gradient-text">in tempo reale</span>.
+          </h1>
+
+          <p class="hero__subtitle">
+            Cattura milioni di eventi al secondo e trasformali in insight immediati su funnel, retention e comportamenti utente. Zero latenza di aggregazione, 100% privacy-first.
+          </p>
+
+          <div class="hero__actions">
+            <a href="#pricing" class="btn btn--primary btn--lg btn--glow" data-cursor="hover">
+              <span>Inizia la prova gratuita</span>
+              <svg class="btn__icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M7.5 4.5L13 10L7.5 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+            
+            <a href="#how-it-works" class="btn btn--secondary btn--lg" data-cursor="hover" id="heroWatchDemoBtn">
+              <span class="btn__play-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M5.5 3.5L12 8L5.5 12.5V3.5Z"/>
+                </svg>
+              </span>
+              <span>Guarda la demo</span>
+            </a>
+          </div>
+
+          <!-- Micro-Trust signals -->
+          <div class="hero__trust">
+            <div class="hero__trust-item">
+              <svg class="hero__trust-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M13.333 4L6 11.333 2.667 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Nessuna carta richiesta</span>
+            </div>
+            <div class="hero__trust-item">
+              <svg class="hero__trust-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M13.333 4L6 11.333 2.667 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Setup in 2 minuti (&lt;2KB SDK)</span>
+            </div>
+            <div class="hero__trust-item">
+              <svg class="hero__trust-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M13.333 4L6 11.333 2.667 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>100% GDPR &amp; Cookieless</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hero Mockup: Decorative Interactive Pure HTML/CSS Dashboard -->
+        <div class="hero__mockup-wrapper" data-reveal>
+          <div class="mockup-frame">
+            <div class="mockup-frame__glow" aria-hidden="true"></div>
+            
+            <!-- Window Header -->
+            <div class="mockup-frame__header">
+              <div class="mockup-frame__dots" aria-hidden="true">
+                <span class="dot dot--red"></span>
+                <span class="dot dot--yellow"></span>
+                <span class="dot dot--green"></span>
+              </div>
+              <div class="mockup-frame__address-bar">
+                <svg class="mockup-frame__lock-icon" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <rect x="2" y="5" width="8" height="6" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                  <path d="M4 5V3.5a2 2 0 114 0V5" stroke="currentColor" stroke-width="1.2"/>
+                </svg>
+                <span>app.nebula.io/live/overview</span>
+              </div>
+              <div class="mockup-frame__live-badge">
+                <span class="live-pulse"></span>
+                <span>STREAMING ATTIVO</span>
+              </div>
+            </div>
+
+            <!-- Window Content -->
+            <div class="mockup-frame__body">
+              
+              <!-- KPI Cards Row with Count-Up -->
+              <div class="mockup-kpi-grid">
+                <div class="kpi-card">
+                  <div class="kpi-card__header">
+                    <span class="kpi-card__label">Utenti attivi ora</span>
+                    <span class="kpi-card__badge kpi-card__badge--up">+18.4%</span>
+                  </div>
+                  <div class="kpi-card__value">
+                    <span class="count-up" data-counter="24892">0</span>
+                  </div>
+                  <div class="kpi-card__footer">
+                    <span class="kpi-card__subtext">Distribuiti in 42 Paesi</span>
+                  </div>
+                </div>
+
+                <div class="kpi-card">
+                  <div class="kpi-card__header">
+                    <span class="kpi-card__label">Eventi elaborati / sec</span>
+                    <span class="kpi-card__badge kpi-card__badge--neutral">14ms latency</span>
+                  </div>
+                  <div class="kpi-card__value">
+                    <span class="count-up" data-counter="142500">0</span>
+                  </div>
+                  <div class="kpi-card__footer">
+                    <span class="kpi-card__subtext">Peak: 180.200/s</span>
+                  </div>
+                </div>
+
+                <div class="kpi-card">
+                  <div class="kpi-card__header">
+                    <span class="kpi-card__label">Tasso di conversione</span>
+                    <span class="kpi-card__badge kpi-card__badge--up">+2.1%</span>
+                  </div>
+                  <div class="kpi-card__value">
+                    <span class="count-up" data-counter="8.64" data-decimals="2" data-suffix="%">0%</span>
+                  </div>
+                  <div class="kpi-card__footer">
+                    <span class="kpi-card__subtext">Funnel checkout principale</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Main Visual Analytics Area -->
+              <div class="mockup-charts-grid">
+                
+                <!-- Bar Chart (Real-time Flow) -->
+                <div class="chart-box">
+                  <div class="chart-box__header">
+                    <div>
+                      <h4 class="chart-box__title">Afflusso sessioni in tempo reale</h4>
+                      <p class="chart-box__subtitle">Volumi per canale di acquisizione (ultimi 7 giorni)</p>
+                    </div>
+                    <span class="chart-box__tag">Live stream</span>
+                  </div>
+
+                  <!-- Animated CSS Bar Chart -->
+                  <div class="bar-chart" aria-label="Grafico a barre dei canali di acquisizione">
+                    <div class="bar-chart__col">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar" style="--bar-height: 52%;" data-tooltip="Lun: 52k"></div>
+                      </div>
+                      <span class="bar-chart__label">Lun</span>
+                    </div>
+                    <div class="bar-chart__col">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar" style="--bar-height: 68%;" data-tooltip="Mar: 68k"></div>
+                      </div>
+                      <span class="bar-chart__label">Mar</span>
+                    </div>
+                    <div class="bar-chart__col">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar" style="--bar-height: 45%;" data-tooltip="Mer: 45k"></div>
+                      </div>
+                      <span class="bar-chart__label">Mer</span>
+                    </div>
+                    <div class="bar-chart__col">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar" style="--bar-height: 84%;" data-tooltip="Gio: 84k"></div>
+                      </div>
+                      <span class="bar-chart__label">Gio</span>
+                    </div>
+                    <div class="bar-chart__col">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar" style="--bar-height: 92%;" data-tooltip="Ven: 92k"></div>
+                      </div>
+                      <span class="bar-chart__label">Ven</span>
+                    </div>
+                    <div class="bar-chart__col">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar" style="--bar-height: 76%;" data-tooltip="Sab: 76k"></div>
+                      </div>
+                      <span class="bar-chart__label">Sab</span>
+                    </div>
+                    <div class="bar-chart__col bar-chart__col--active">
+                      <div class="bar-chart__bar-wrap">
+                        <div class="bar-chart__bar bar-chart__bar--pulse" style="--bar-height: 96%;" data-tooltip="Oggi (Live): 96k"></div>
+                      </div>
+                      <span class="bar-chart__label">Oggi</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sparkline & Live Stream Widget -->
+                <div class="stream-box">
+                  <div class="stream-box__header">
+                    <h4 class="stream-box__title">Live Event Stream</h4>
+                    <span class="stream-box__badge">WebSocket</span>
+                  </div>
+
+                  <!-- Mini SVG Sparkline -->
+                  <div class="sparkline-container" aria-hidden="true">
+                    <svg class="sparkline-svg" viewBox="0 0 240 60" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="spark-grad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#00D4FF" stop-opacity="0.4"/>
+                          <stop offset="100%" stop-color="#00D4FF" stop-opacity="0"/>
+                        </linearGradient>
+                        <linearGradient id="spark-line-grad" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stop-color="#7C5CFF"/>
+                          <stop offset="100%" stop-color="#00D4FF"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M0,45 Q30,10 60,35 T120,20 T180,40 T240,15 L240,60 L0,60 Z" fill="url(#spark-grad)"/>
+                      <path class="sparkline-path" d="M0,45 Q30,10 60,35 T120,20 T180,40 T240,15" fill="none" stroke="url(#spark-line-grad)" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle cx="240" cy="15" r="4" fill="#00D4FF" class="sparkline-dot"/>
+                    </svg>
+                  </div>
+
+                  <!-- Feed Entries -->
+                  <div class="live-feed">
+                    <div class="live-feed__item">
+                      <span class="live-feed__indicator"></span>
+                      <div class="live-feed__content">
+                        <span class="live-feed__name">checkout_completed</span>
+                        <span class="live-feed__meta">EUR 189.00 • IT</span>
+                      </div>
+                      <span class="live-feed__time">adesso</span>
+                    </div>
+                    <div class="live-feed__item">
+                      <span class="live-feed__indicator"></span>
+                      <div class="live-feed__content">
+                        <span class="live-feed__name">user_signup_growth</span>
+                        <span class="live-feed__meta">Google OAuth • DE</span>
+                      </div>
+                      <span class="live-feed__time">1s fa</span>
+                    </div>
+                    <div class="live-feed__item">
+                      <span class="live-feed__indicator"></span>
+                      <div class="live-feed__content">
+                        <span class="live-feed__name">funnel_step_reached</span>
+                        <span class="live-feed__meta">Onboarding 3/3 • US</span>
+                      </div>
+                      <span class="live-feed__time">3s fa</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         3. LOGOS STRIP (INFINITE MARQUEE)
+         ======================================================================= -->
+    <section class="logos-strip" aria-label="Aziende che si affidano a Nebula Analytics">
+      <div class="container">
+        <p class="logos-strip__title">Scelto da oltre 2.500+ team di prodotto innovativi in tutto il mondo</p>
+      </div>
+
+      <div class="marquee" data-cursor="hover">
+        <div class="marquee__track">
+          <!-- Logo 1: Vertex -->
+          <div class="logo-item">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2L2 22h20L12 2zm0 5.5l6 12H6l6-12z"/>
+            </svg>
+            <span class="logo-item__text">VERTEX</span>
+          </div>
+          <!-- Logo 2: Quantia -->
+          <div class="logo-item">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" fill="none"/>
+              <circle cx="12" cy="12" r="4"/>
+            </svg>
+            <span class="logo-item__text">QUANTIA</span>
+          </div>
+          <!-- Logo 3: Aether -->
+          <div class="logo-item">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 3L2 12l10 9 10-9-10-9zm0 4.5l6.5 4.5L12 16.5 5.5 12 12 7.5z"/>
+            </svg>
+            <span class="logo-item__text">AETHER</span>
+          </div>
+          <!-- Logo 4: PulseGrid -->
+          <div class="logo-item">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3 13h4l3-8 4 14 3-6h4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            <span class="logo-item__text">PULSEGRID</span>
+          </div>
+          <!-- Logo 5: NexusOps -->
+          <div class="logo-item">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+            <span class="logo-item__text">NEXUSOPS</span>
+          </div>
+          <!-- Logo 6: Synthetix -->
+          <div class="logo-item">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2l8.5 5v10L12 22l-8.5-5V7L12 2z" stroke="currentColor" stroke-width="2" fill="none"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <span class="logo-item__text">SYNTHETIX</span>
+          </div>
+
+          <!-- DUPLICATE TRACK FOR SEAMLESS INFINITE LOOP -->
+          <div class="logo-item" aria-hidden="true">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L2 22h20L12 2zm0 5.5l6 12H6l6-12z"/>
+            </svg>
+            <span class="logo-item__text">VERTEX</span>
+          </div>
+          <div class="logo-item" aria-hidden="true">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" fill="none"/>
+              <circle cx="12" cy="12" r="4"/>
+            </svg>
+            <span class="logo-item__text">QUANTIA</span>
+          </div>
+          <div class="logo-item" aria-hidden="true">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3L2 12l10 9 10-9-10-9zm0 4.5l6.5 4.5L12 16.5 5.5 12 12 7.5z"/>
+            </svg>
+            <span class="logo-item__text">AETHER</span>
+          </div>
+          <div class="logo-item" aria-hidden="true">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M3 13h4l3-8 4 14 3-6h4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            <span class="logo-item__text">PULSEGRID</span>
+          </div>
+          <div class="logo-item" aria-hidden="true">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </svg>
+            <span class="logo-item__text">NEXUSOPS</span>
+          </div>
+          <div class="logo-item" aria-hidden="true">
+            <svg class="logo-item__svg" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2l8.5 5v10L12 22l-8.5-5V7L12 2z" stroke="currentColor" stroke-width="2" fill="none"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <span class="logo-item__text">SYNTHETIX</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         4. FEATURES SECTION (6 GLASSMORPHIC CARDS)
+         ======================================================================= -->
+    <section class="features section" id="features" aria-labelledby="features-title">
+      <div class="container">
+        
+        <div class="section-header" data-reveal>
+          <div class="badge badge--glow">Funzionalità Chiave</div>
+          <h2 class="section-title" id="features-title">
+            Tutto ciò che serve per comprendere <br>
+            il comportamento degli utenti
+          </h2>
+          <p class="section-subtitle">
+            Un'unica suite integrata ad altissime prestazioni per analizzare conversioni, sessioni e retention in millisecondi.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          
+          <!-- Card 1: Real-time dashboards -->
+          <article class="feature-card" data-reveal data-cursor="hover">
+            <div class="feature-card__glow" aria-hidden="true"></div>
+            <div class="feature-card__icon-wrap">
+              <svg class="feature-card__icon" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="3" y="3" width="10" height="10" rx="2" stroke="url(#feat-grad-1)" stroke-width="2"/>
+                <rect x="15" y="3" width="10" height="6" rx="2" stroke="url(#feat-grad-1)" stroke-width="2"/>
+                <rect x="15" y="13" width="10" height="12" rx="2" stroke="url(#feat-grad-1)" stroke-width="2"/>
+                <rect x="3" y="17" width="10" height="8" rx="2" stroke="url(#feat-grad-1)" stroke-width="2"/>
+                <circle cx="8" cy="8" r="1.5" fill="#00D4FF"/>
+                <defs>
+                  <linearGradient id="feat-grad-1" x1="3" y1="3" x2="25" y2="25" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF"/>
+                    <stop offset="1" stop-color="#00D4FF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <h3 class="feature-card__title">Real-time Dashboards</h3>
+            <p class="feature-card__desc">
+              Visualizza i flussi utente e i trend con aggiornamenti sub-secondo tramite connessioni streaming WebSocket dedicate.
+            </p>
+            <div class="feature-card__footer">
+              <span class="feature-card__tag">&lt;50ms latency</span>
+            </div>
+          </article>
+
+          <!-- Card 2: Funnel analysis -->
+          <article class="feature-card" data-reveal data-cursor="hover">
+            <div class="feature-card__glow" aria-hidden="true"></div>
+            <div class="feature-card__icon-wrap">
+              <svg class="feature-card__icon" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M3 5H25L17 14.5V22L11 25V14.5L3 5Z" stroke="url(#feat-grad-2)" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M7 9H21" stroke="#00D4FF" stroke-width="1.5" stroke-linecap="round"/>
+                <defs>
+                  <linearGradient id="feat-grad-2" x1="3" y1="5" x2="25" y2="25" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF"/>
+                    <stop offset="1" stop-color="#00D4FF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <h3 class="feature-card__title">Funnel Analysis</h3>
+            <p class="feature-card__desc">
+              Traccia ogni step dei percorsi di conversione e isola istantaneamente dove si verificano i drop-off più costosi.
+            </p>
+            <div class="feature-card__footer">
+              <span class="feature-card__tag">Multi-step flessibili</span>
+            </div>
+          </article>
+
+          <!-- Card 3: Cohort retention -->
+          <article class="feature-card" data-reveal data-cursor="hover">
+            <div class="feature-card__glow" aria-hidden="true"></div>
+            <div class="feature-card__icon-wrap">
+              <svg class="feature-card__icon" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="14" cy="14" r="11" stroke="url(#feat-grad-3)" stroke-width="2"/>
+                <path d="M14 3C14 3 19 8 19 14C19 20 14 25 14 25" stroke="url(#feat-grad-3)" stroke-width="1.5"/>
+                <path d="M3 14H25" stroke="#00D4FF" stroke-width="1.5"/>
+                <circle cx="19" cy="14" r="2.5" fill="#00D4FF"/>
+                <defs>
+                  <linearGradient id="feat-grad-3" x1="3" y1="3" x2="25" y2="25" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF"/>
+                    <stop offset="1" stop-color="#00D4FF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <h3 class="feature-card__title">Cohort Retention</h3>
+            <p class="feature-card__desc">
+              Segmenta gli utenti per data di iscrizione o feature utilizzata per comprendere la fidelizzazione nel lungo periodo.
+            </p>
+            <div class="feature-card__footer">
+              <span class="feature-card__tag">Heatmap dinamica</span>
+            </div>
+          </article>
+
+          <!-- Card 4: Session replay -->
+          <article class="feature-card" data-reveal data-cursor="hover">
+            <div class="feature-card__glow" aria-hidden="true"></div>
+            <div class="feature-card__icon-wrap">
+              <svg class="feature-card__icon" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="3" y="4" width="22" height="16" rx="3" stroke="url(#feat-grad-4)" stroke-width="2"/>
+                <path d="M12 9.5L18 12L12 14.5V9.5Z" fill="#00D4FF"/>
+                <path d="M8 24H20" stroke="url(#feat-grad-4)" stroke-width="2" stroke-linecap="round"/>
+                <path d="M14 20V24" stroke="url(#feat-grad-4)" stroke-width="2"/>
+                <defs>
+                  <linearGradient id="feat-grad-4" x1="3" y1="4" x2="25" y2="24" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF"/>
+                    <stop offset="1" stop-color="#00D4FF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <h3 class="feature-card__title">Session Replay</h3>
+            <p class="feature-card__desc">
+              Riproduci visivamente i click, gli scroll e i rage click degli utenti senza alcun impatto sulle performance client.
+            </p>
+            <div class="feature-card__footer">
+              <span class="feature-card__tag">Anonimizzazione PII</span>
+            </div>
+          </article>
+
+          <!-- Card 5: Alerts & Anomaly detection -->
+          <article class="feature-card" data-reveal data-cursor="hover">
+            <div class="feature-card__glow" aria-hidden="true"></div>
+            <div class="feature-card__icon-wrap">
+              <svg class="feature-card__icon" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M14 4C9.58 4 6 7.58 6 12V18L4 20V21H24V20L22 18V12C22 7.58 18.42 4 14 4Z" stroke="url(#feat-grad-5)" stroke-width="2"/>
+                <path d="M11.5 23C11.5 24.38 12.62 25.5 14 25.5C15.38 25.5 16.5 24.38 16.5 23" stroke="#00D4FF" stroke-width="2"/>
+                <circle cx="21" cy="7" r="3" fill="#7C5CFF" stroke="#0B0E1A" stroke-width="1.5"/>
+                <defs>
+                  <linearGradient id="feat-grad-5" x1="4" y1="4" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF"/>
+                    <stop offset="1" stop-color="#00D4FF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <h3 class="feature-card__title">Alerts &amp; Anomaly</h3>
+            <p class="feature-card__desc">
+              Algoritmi statistici identificano drop anomali o picchi improvvisi e inviano notifiche istantanee su Slack e Webhook.
+            </p>
+            <div class="feature-card__footer">
+              <span class="feature-card__tag">ML-driven detection</span>
+            </div>
+          </article>
+
+          <!-- Card 6: Privacy-first tracking -->
+          <article class="feature-card" data-reveal data-cursor="hover">
+            <div class="feature-card__glow" aria-hidden="true"></div>
+            <div class="feature-card__icon-wrap">
+              <svg class="feature-card__icon" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M14 3L4 7.5V13.5C4 19.5 8.25 24.5 14 26C19.75 24.5 24 19.5 24 13.5V7.5L14 3Z" stroke="url(#feat-grad-6)" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M10 13.5L13 16.5L18 10.5" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <defs>
+                  <linearGradient id="feat-grad-6" x1="4" y1="3" x2="24" y2="26" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF"/>
+                    <stop offset="1" stop-color="#00D4FF"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <h3 class="feature-card__title">Privacy-First Tracking</h3>
+            <p class="feature-card__desc">
+              Conforme a GDPR, CCPA ed ePrivacy per impostazione predefinita. Nessun cookie invasivo richiesto né tracciamento cross-site.
+            </p>
+            <div class="feature-card__footer">
+              <span class="feature-card__tag">Server residenti in UE</span>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         5. HOW IT WORKS (ANIMATED CONNECTING LINE)
+         ======================================================================= -->
+    <section class="how-it-works section" id="how-it-works" aria-labelledby="how-title">
+      <div class="container">
+        
+        <div class="section-header" data-reveal>
+          <div class="badge badge--glow">Integrazione Immediata</div>
+          <h2 class="section-title" id="how-title">
+            Da zero a metriche live <br>
+            in tre semplici passaggi
+          </h2>
+          <p class="section-subtitle">
+            Architettura progettata per sviluppatori: setup istantaneo, zero configurazioni complesse e overhead nullo.
+          </p>
+        </div>
+
+        <div class="steps-timeline" id="stepsTimeline">
+          <!-- Animated Vertical Connection Line -->
+          <div class="steps-timeline__line" aria-hidden="true">
+            <div class="steps-timeline__progress" id="stepsProgress"></div>
+          </div>
+
+          <!-- Step 1 -->
+          <div class="step-item" data-reveal>
+            <div class="step-item__marker">
+              <span class="step-item__number">01</span>
+            </div>
+            <div class="step-item__content">
+              <div class="step-item__badge">Installazione</div>
+              <h3 class="step-item__title">Includi l'SDK ultra-leggero</h3>
+              <p class="step-item__desc">
+                Aggiungi una sola riga nel tuo header HTML o installa il modulo npm. Pesa meno di 2KB e non blocca mai il rendering della pagina.
+              </p>
+              <div class="code-preview" aria-label="Esempio di codice per installare l'SDK">
+                <div class="code-preview__header">
+                  <span class="code-preview__dot"></span>
+                  <span class="code-preview__title">terminal / bash</span>
+                </div>
+                <pre class="code-preview__body"><code><span class="code-comment"># Tramite npm o pnpm</span>
+<span class="code-cmd">npm install</span> @nebula/analytics-sdk
+
+<span class="code-comment">// Inizializzazione in 1 riga</span>
+<span class="code-keyword">import</span> { initNebula } <span class="code-keyword">from</span> <span class="code-string">'@nebula/analytics-sdk'</span>;
+<span class="code-func">initNebula</span>({ apiKey: <span class="code-string">'neb_live_98x102'</span>, stream: <span class="code-bool">true</span> });</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-item" data-reveal>
+            <div class="step-item__marker">
+              <span class="step-item__number">02</span>
+            </div>
+            <div class="step-item__content">
+              <div class="step-item__badge">Definizione Tracciamento</div>
+              <h3 class="step-item__title">Mappa eventi e funnel senza attrito</h3>
+              <p class="step-item__desc">
+                Usa l'auto-capture intelligente o dichiara eventi personalizzati tipizzati. Collega step consecutivi in funnel visuali con un click.
+              </p>
+              <div class="step-visual-card">
+                <div class="funnel-mini-flow">
+                  <div class="funnel-node">
+                    <span class="funnel-node__step">1</span>
+                    <span class="funnel-node__name">Landing Page</span>
+                    <span class="funnel-node__val">100% (24.8k)</span>
+                  </div>
+                  <div class="funnel-arrow" aria-hidden="true">➔</div>
+                  <div class="funnel-node">
+                    <span class="funnel-node__step">2</span>
+                    <span class="funnel-node__name">Signup Click</span>
+                    <span class="funnel-node__val">42.1% (10.4k)</span>
+                  </div>
+                  <div class="funnel-arrow" aria-hidden="true">➔</div>
+                  <div class="funnel-node funnel-node--active">
+                    <span class="funnel-node__step">3</span>
+                    <span class="funnel-node__name">Attivazione</span>
+                    <span class="funnel-node__val">28.6% (7.1k)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="step-item" data-reveal>
+            <div class="step-item__marker">
+              <span class="step-item__number">03</span>
+            </div>
+            <div class="step-item__content">
+              <div class="step-item__badge">Azione &amp; Risultati</div>
+              <h3 class="step-item__title">Ottieni insight in tempo reale e scala</h3>
+              <p class="step-item__desc">
+                Accedi alle metriche aggregate istantaneamente. Crea report condivisi per il team e imposta allarmi su soglie critiche.
+              </p>
+              <div class="step-visual-card">
+                <div class="insight-alert-box">
+                  <div class="insight-alert-box__icon" aria-hidden="true">⚡</div>
+                  <div class="insight-alert-box__text">
+                    <strong>Rilevata anomalia positiva:</strong> Checkout desktop +34% dopo il deploy v2.14. Segnale confermato con 99.8% di confidenza.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         6. PRICING SECTION (MONTHLY/ANNUAL TOGGLE)
+         ======================================================================= -->
+    <section class="pricing section" id="pricing" aria-labelledby="pricing-title">
+      <div class="container">
+        
+        <div class="section-header" data-reveal>
+          <div class="badge badge--glow">Piani Flessibili</div>
+          <h2 class="section-title" id="pricing-title">
+            Investi nella crescita, <br>
+            scala senza brutte sorprese
+          </h2>
+          <p class="section-subtitle">
+            Piani chiari e trasparenti con 14 giorni di prova gratuita su tutte le feature premium. Nessuna carta di credito richiesta.
+          </p>
+
+          <!-- Billing Toggle -->
+          <div class="pricing-toggle-wrap">
+            <span class="pricing-toggle-label" id="label-monthly">Mensile</span>
+            <button class="pricing-switch" id="pricingToggle" type="button" role="switch" aria-checked="false" aria-labelledby="label-monthly label-annual" data-cursor="hover">
+              <span class="pricing-switch__thumb"></span>
+            </button>
+            <span class="pricing-toggle-label" id="label-annual">
+              Annuale
+              <span class="discount-badge">-20% Sconto</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="pricing-grid">
+          
+          <!-- Plan 1: Starter -->
+          <div class="pricing-card" data-reveal data-cursor="hover">
+            <div class="pricing-card__header">
+              <h3 class="pricing-card__name">Starter</h3>
+              <p class="pricing-card__desc">Ideale per side project, founder individuali e startup in fase iniziale.</p>
+            </div>
+
+            <div class="pricing-card__price-wrap">
+              <div class="pricing-card__price">
+                <span class="pricing-card__currency">€</span>
+                <span class="pricing-card__amount" data-price-monthly="0" data-price-annual="0">0</span>
+                <span class="pricing-card__period">/ mese</span>
+              </div>
+              <span class="pricing-card__sub-billing">Gratis per sempre</span>
+            </div>
+
+            <ul class="pricing-card__features" aria-label="Caratteristiche piano Starter">
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Fino a <strong>50.000</strong> eventi/mese</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>3 Dashboard personalizzate</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Retention dati: 30 giorni</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Conformità GDPR e Cookieless</span>
+              </li>
+              <li class="pricing-card__feature-item pricing-card__feature-item--disabled">
+                <svg class="cross-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="#606B85" stroke-width="1.75" stroke-linecap="round"/></svg>
+                <span>Session replay e Anomaly detection</span>
+              </li>
+            </ul>
+
+            <a href="#pricing" class="btn btn--outline btn--full pricing-card__cta" data-cursor="hover">Inizia Gratis</a>
+          </div>
+
+          <!-- Plan 2: Growth (Highlighted / Popular) -->
+          <div class="pricing-card pricing-card--featured" data-reveal data-cursor="hover">
+            <!-- Animated Rotating Conic Border Element -->
+            <div class="pricing-card__conic-border" aria-hidden="true"></div>
+            
+            <div class="pricing-card__popular-badge">
+              <span>★ Più Popolare</span>
+            </div>
+
+            <div class="pricing-card__header">
+              <h3 class="pricing-card__name">Growth</h3>
+              <p class="pricing-card__desc">Per team di prodotto in rapida espansione che necessitano di streaming avanzato.</p>
+            </div>
+
+            <div class="pricing-card__price-wrap">
+              <div class="pricing-card__price">
+                <span class="pricing-card__currency">€</span>
+                <span class="pricing-card__amount price-animate" data-price-monthly="49" data-price-annual="39">49</span>
+                <span class="pricing-card__period">/ mese</span>
+              </div>
+              <span class="pricing-card__sub-billing" id="growthBillingNote">Fatturato mensilmente</span>
+            </div>
+
+            <ul class="pricing-card__features" aria-label="Caratteristiche piano Growth">
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Fino a <strong>500.000</strong> eventi/mese</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Dashboard &amp; Funnel illimitati</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Session Replay (10.000 sessioni/m)</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Retention dati: 12 mesi completi</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Alerting su Slack &amp; Webhook realtime</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Supporto prioritario &lt; 2 ore</span>
+              </li>
+            </ul>
+
+            <a href="#pricing" class="btn btn--primary btn--full btn--glow pricing-card__cta" data-cursor="hover">Inizia Prova di 14 Giorni</a>
+          </div>
+
+          <!-- Plan 3: Enterprise -->
+          <div class="pricing-card" data-reveal data-cursor="hover">
+            <div class="pricing-card__header">
+              <h3 class="pricing-card__name">Enterprise</h3>
+              <p class="pricing-card__desc">Per grandi organizzazioni con volumi elevati, compliance e SLA dedicati.</p>
+            </div>
+
+            <div class="pricing-card__price-wrap">
+              <div class="pricing-card__price">
+                <span class="pricing-card__amount pricing-card__amount--custom">Custom</span>
+              </div>
+              <span class="pricing-card__sub-billing">Contratto annuale su misura</span>
+            </div>
+
+            <ul class="pricing-card__features" aria-label="Caratteristiche piano Enterprise">
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Eventi e sessioni su misura (&gt;10M+)</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Single Tenant / Server dedicato UE</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>SLA contrattuale del 99.99%</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>SSO SAML / Okta &amp; Audit Logs</span>
+              </li>
+              <li class="pricing-card__feature-item">
+                <svg class="check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.3 4L6 11.3 2.7 8" stroke="#00D4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>Customer Success Manager dedicato</span>
+              </li>
+            </ul>
+
+            <a href="#faq" class="btn btn--outline btn--full pricing-card__cta" data-cursor="hover">Contatta il Team Sales</a>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         7. TESTIMONIALS SECTION (CAROUSEL / SLIDER)
+         ======================================================================= -->
+    <section class="testimonials section" id="testimonials" aria-labelledby="testimonials-title">
+      <div class="container">
+        
+        <div class="section-header" data-reveal>
+          <div class="badge badge--glow">Cosa Dicono di Noi</div>
+          <h2 class="section-title" id="testimonials-title">
+            I migliori team di prodotto <br>
+            scelgono Nebula Analytics
+          </h2>
+          <p class="section-subtitle">
+            Scopri come i leader di prodotto e i growth engineer hanno trasformato i loro processi decisionali.
+          </p>
+        </div>
+
+        <!-- Carousel Container -->
+        <div class="testimonials-carousel" id="testimonialsCarousel" role="region" aria-roledescription="carousel" aria-label="Testimonianze dei clienti">
+          
+          <div class="testimonials-track-wrapper">
+            <div class="testimonials-track" id="testimonialsTrack">
+              
+              <!-- Slide 1 -->
+              <article class="testimonial-card is-active" role="group" aria-roledescription="slide" aria-label="1 di 3" data-slide-index="0">
+                <div class="testimonial-card__stars" aria-label="Valutazione 5 stelle su 5">
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                </div>
+                
+                <blockquote class="testimonial-card__quote">
+                  "Nebula ha radicalmente trasformato le nostre sprint review. Non dobbiamo più attendere il giorno successivo per avere i dati di aggregazione: sappiamo in 5 minuti se un nuovo flusso di checkout sta funzionando."
+                </blockquote>
+
+                <div class="testimonial-card__author">
+                  <div class="testimonial-card__avatar avatar--grad-1" aria-hidden="true">ER</div>
+                  <div>
+                    <div class="testimonial-card__name">Elena Rostova</div>
+                    <div class="testimonial-card__role">VP of Product @ Quantia Labs</div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Slide 2 -->
+              <article class="testimonial-card" role="group" aria-roledescription="slide" aria-label="2 di 3" data-slide-index="1">
+                <div class="testimonial-card__stars" aria-label="Valutazione 5 stelle su 5">
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                </div>
+                
+                <blockquote class="testimonial-card__quote">
+                  "Siamo migrati da una combinazione complessa di tool legacy a Nebula in un pomeriggio. La reattività delle dashboard su miliardi di eventi è impressionante e il supporto è stato impeccabile."
+                </blockquote>
+
+                <div class="testimonial-card__author">
+                  <div class="testimonial-card__avatar avatar--grad-2" aria-hidden="true">MB</div>
+                  <div>
+                    <div class="testimonial-card__name">Marco Bellini</div>
+                    <div class="testimonial-card__role">Head of Growth @ Vertex AI</div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Slide 3 -->
+              <article class="testimonial-card" role="group" aria-roledescription="slide" aria-label="3 di 3" data-slide-index="2">
+                <div class="testimonial-card__stars" aria-label="Valutazione 5 stelle su 5">
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg class="star-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                </div>
+                
+                <blockquote class="testimonial-card__quote">
+                  "L'approccio cookieless e la data residency UE ci hanno permesso di superare gli audit di compliance enterprise a pieni voti senza rinunciare a un singolo dato di funnel."
+                </blockquote>
+
+                <div class="testimonial-card__author">
+                  <div class="testimonial-card__avatar avatar--grad-3" aria-hidden="true">SC</div>
+                  <div>
+                    <div class="testimonial-card__name">Sofia Chen</div>
+                    <div class="testimonial-card__role">Lead Product Engineer @ Aether Cloud</div>
+                  </div>
+                </div>
+              </article>
+
+            </div>
+          </div>
+
+          <!-- Carousel Controls -->
+          <div class="carousel-controls">
+            <button class="carousel-btn carousel-btn--prev" id="carouselPrevBtn" aria-label="Testimonianza precedente" data-cursor="hover">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            
+            <!-- Indicators / Dots -->
+            <div class="carousel-dots" id="carouselDots" role="tablist" aria-label="Indicatori slide">
+              <button class="carousel-dot is-active" role="tab" aria-selected="true" aria-label="Vai a slide 1" data-dot-index="0"></button>
+              <button class="carousel-dot" role="tab" aria-selected="false" aria-label="Vai a slide 2" data-dot-index="1"></button>
+              <button class="carousel-dot" role="tab" aria-selected="false" aria-label="Vai a slide 3" data-dot-index="2"></button>
+            </div>
+
+            <button class="carousel-btn carousel-btn--next" id="carouselNextBtn" aria-label="Testimonianza successiva" data-cursor="hover">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         8. FAQ SECTION (ACCORDION)
+         ======================================================================= -->
+    <section class="faq section" id="faq" aria-labelledby="faq-title">
+      <div class="container">
+        
+        <div class="section-header" data-reveal>
+          <div class="badge badge--glow">Risposte Chiare</div>
+          <h2 class="section-title" id="faq-title">
+            Domande frequenti
+          </h2>
+          <p class="section-subtitle">
+            Tutto ciò che ti serve sapere sull'infrastruttura, la sicurezza e l'adozione di Nebula Analytics.
+          </p>
+        </div>
+
+        <div class="faq-accordion" id="faqAccordion">
+          
+          <!-- FAQ 1 (Open by default) -->
+          <div class="faq-item is-open" data-reveal>
+            <button class="faq-item__trigger" id="faq-btn-1" aria-expanded="true" aria-controls="faq-content-1" data-cursor="hover">
+              <span class="faq-item__question">Come funziona l'elaborazione dei dati in tempo reale?</span>
+              <span class="faq-item__icon-wrap" aria-hidden="true">
+                <svg class="faq-item__chevron" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-item__body" id="faq-content-1" role="region" aria-labelledby="faq-btn-1">
+              <div class="faq-item__content">
+                <p>
+                  Nebula utilizza un'architettura di stream processing basata su WebSocket e partizionamento distribuito in-memory. Quando un evento viene inviato dal client, viene validato, arricchito e aggregato in micro-batch da 10 millisecondi prima di essere reso disponibile sulle dashboard grafiche, senza bisogno di batch job notturni o code lente.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 2 -->
+          <div class="faq-item" data-reveal>
+            <button class="faq-item__trigger" id="faq-btn-2" aria-expanded="false" aria-controls="faq-content-2" data-cursor="hover">
+              <span class="faq-item__question">Quanto influisce l'SDK sulle prestazioni del mio sito web o app?</span>
+              <span class="faq-item__icon-wrap" aria-hidden="true">
+                <svg class="faq-item__chevron" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-item__body" id="faq-content-2" role="region" aria-labelledby="faq-btn-2">
+              <div class="faq-item__content">
+                <p>
+                  Il nostro SDK è ottimizzato al massimo: pesa meno di <strong>1.8 KB (gzipped)</strong>, viene eseguito in modo completamente asincrono e sfrutta la Web Workers API per i calcoli di compressione. Ha un impatto esattamente pari a zero sui punteggi Core Web Vitals (LCP, FID/INP, CLS).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 3 -->
+          <div class="faq-item" data-reveal>
+            <button class="faq-item__trigger" id="faq-btn-3" aria-expanded="false" aria-controls="faq-content-3" data-cursor="hover">
+              <span class="faq-item__question">Nebula Analytics è conforme al GDPR e alle normative europee?</span>
+              <span class="faq-item__icon-wrap" aria-hidden="true">
+                <svg class="faq-item__chevron" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-item__body" id="faq-content-3" role="region" aria-labelledby="faq-btn-3">
+              <div class="faq-item__content">
+                <p>
+                  Sì, al 100%. Nebula opera con data storage esclusivo all'interno dell'Unione Europea (Francoforte, Germania). Utilizziamo un sistema di tracciamento hash univoco giornaliero cookieless, che non raccoglie dati personali identificabili (PII) ed esenta il tuo sito dall'obbligo di mostrare banner di consenso per i soli analytics.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 4 -->
+          <div class="faq-item" data-reveal>
+            <button class="faq-item__trigger" id="faq-btn-4" aria-expanded="false" aria-controls="faq-content-4" data-cursor="hover">
+              <span class="faq-item__question">Posso importare i dati storici dal mio attuale strumento di analytics?</span>
+              <span class="faq-item__icon-wrap" aria-hidden="true">
+                <svg class="faq-item__chevron" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-item__body" id="faq-content-4" role="region" aria-labelledby="faq-btn-4">
+              <div class="faq-item__content">
+                <p>
+                  Certamente. Forniamo connettori one-click e script CLI automatizzati per importare senza perdita di dati la cronologia da Mixpanel, Amplitude, Segment e Google Analytics 4. I dati storici vengono mappati nello schema unificato di Nebula in poche ore.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FAQ 5 -->
+          <div class="faq-item" data-reveal>
+            <button class="faq-item__trigger" id="faq-btn-5" aria-expanded="false" aria-controls="faq-content-5" data-cursor="hover">
+              <span class="faq-item__question">Cosa succede se supero il limite di eventi mensili del mio piano?</span>
+              <span class="faq-item__icon-wrap" aria-hidden="true">
+                <svg class="faq-item__chevron" viewBox="0 0 16 16" fill="none">
+                  <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </span>
+            </button>
+            <div class="faq-item__body" id="faq-content-5" role="region" aria-labelledby="faq-btn-5">
+              <div class="faq-item__content">
+                <p>
+                  Non blocchiamo mai la raccolta dei tuoi dati. Se ti avvicini al limite mensile (all'80% e al 100%), riceverai una notifica preventiva. Viene concesso un buffer di tolleranza di 7 giorni prima di applicare un costo flessibile di overage o di proporti l'upgrade al tier successivo.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         9. FINAL CTA SECTION (AURORA GLOW BACKGROUND)
+         ======================================================================= -->
+    <section class="final-cta section" aria-labelledby="final-cta-title">
+      <div class="container">
+        <div class="final-cta__box" data-reveal>
+          
+          <!-- Animated Aurora Blobs -->
+          <div class="final-cta__aurora" aria-hidden="true">
+            <div class="aurora-blob aurora-blob--1"></div>
+            <div class="aurora-blob aurora-blob--2"></div>
+            <div class="aurora-blob aurora-blob--3"></div>
+          </div>
+
+          <div class="final-cta__content">
+            <div class="badge badge--glow">Inizia Ora</div>
+            <h2 class="final-cta__title" id="final-cta-title">
+              Pronto a vedere il tuo prodotto <br>
+              <span class="gradient-text">con occhi nuovi?</span>
+            </h2>
+            <p class="final-cta__subtitle">
+              Unisciti a oltre 2.500 team che usano Nebula Analytics per iterare più velocemente, eliminare i colli di bottiglia e scalare il business.
+            </p>
+
+            <div class="final-cta__actions">
+              <a href="#pricing" class="btn btn--primary btn--xl btn--glow" data-cursor="hover">
+                <span>Inizia la prova gratuita di 14 giorni</span>
+                <svg class="btn__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M7.5 4.5L13 10L7.5 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+              <a href="#faq" class="btn btn--secondary btn--xl" data-cursor="hover">
+                <span>Prenota una demo con un esperto</span>
+              </a>
+            </div>
+
+            <p class="final-cta__footnote">
+              Nessuna carta di credito richiesta • Setup in 2 minuti • Cancellazione in 1 click
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       10. FOOTER
+       ========================================================================= -->
+  <footer class="footer">
+    <div class="container footer__container">
+      
+      <!-- Top Grid: Brand & 4 Nav Columns -->
+      <div class="footer__grid">
+        
+        <!-- Brand / Newsletter Column -->
+        <div class="footer__brand-col">
+          <a href="#" class="logo logo--footer" aria-label="Nebula Analytics - Home">
+            <div class="logo__icon-wrapper" aria-hidden="true">
+              <svg class="logo__icon" viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="15" stroke="url(#logo-grad-foot)" stroke-width="1.5" stroke-opacity="0.4"/>
+                <ellipse cx="18" cy="18" rx="13" ry="5.5" stroke="url(#logo-grad-foot)" stroke-width="2" transform="rotate(-30 18 18)" />
+                <circle cx="18" cy="18" r="4.5" fill="url(#logo-grad-foot)" />
+                <defs>
+                  <linearGradient id="logo-grad-foot" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#7C5CFF" />
+                    <stop offset="1" stop-color="#00D4FF" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <span class="logo__text">Nebula <span class="logo__subtext">Analytics</span></span>
+          </a>
+
+          <p class="footer__tagline">
+            Vedi il tuo prodotto in tempo reale. Piattaforma di stream analytics ad altissime prestazioni per team moderni.
+          </p>
+
+          <!-- Newsletter Form -->
+          <div class="footer__newsletter">
+            <h4 class="footer__newsletter-title">Iscriviti alla newsletter tecnica</h4>
+            <p class="footer__newsletter-desc">Ricevi aggiornamenti di prodotto, guide sull'analytics streaming e best practice di growth.</p>
+            
+            <form class="newsletter-form" id="newsletterForm" novalidate>
+              <div class="newsletter-form__field">
+                <label for="newsletterEmail" class="sr-only">Indirizzo Email</label>
+                <input 
+                  type="email" 
+                  id="newsletterEmail" 
+                  name="email" 
+                  class="newsletter-form__input" 
+                  placeholder="nome@azienda.com" 
+                  required
+                  aria-describedby="newsletterFeedback"
+                >
+                <button type="submit" class="btn btn--primary newsletter-form__btn" aria-label="Invia iscrizione" data-cursor="hover">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3 8H13M13 8L8.5 3.5M13 8L8.5 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="newsletter-form__feedback" id="newsletterFeedback" aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Col 1: Prodotto -->
+        <div class="footer__nav-col">
+          <h4 class="footer__col-heading">Prodotto</h4>
+          <ul class="footer__link-list">
+            <li><a href="#features" class="footer__link">Real-time Dashboards</a></li>
+            <li><a href="#features" class="footer__link">Funnel &amp; Drop-off</a></li>
+            <li><a href="#features" class="footer__link">Retention Coorti</a></li>
+            <li><a href="#features" class="footer__link">Session Replay</a></li>
+            <li><a href="#features" class="footer__link">Anomaly Alerts</a></li>
+            <li><a href="#how-it-works" class="footer__link">SDK Docs &amp; API</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 2: Risorse -->
+        <div class="footer__nav-col">
+          <h4 class="footer__col-heading">Risorse</h4>
+          <ul class="footer__link-list">
+            <li><a href="#features" class="footer__link">Product Blog</a></li>
+            <li><a href="#how-it-works" class="footer__link">Documentazione</a></li>
+            <li><a href="#faq" class="footer__link">Guida Cookieless</a></li>
+            <li><a href="#testimonials" class="footer__link">Community Discord</a></li>
+            <li><a href="#pricing" class="footer__link">Calcolatore ROI</a></li>
+            <li><a href="#hero" class="footer__link">Stato Sistemi (99.99%)</a></li>
+          </ul>
+        </div>
+
+        <!-- Col 3: Azienda & Legal -->
+        <div class="footer__nav-col">
+          <h4 class="footer__col-heading">Azienda</h4>
+          <ul class="footer__link-list">
+            <li><a href="#features" class="footer__link">Chi siamo</a></li>
+            <li><a href="#pricing" class="footer__link">Lavora con noi <span class="badge-mini">Hiring</span></a></li>
+            <li><a href="#faq" class="footer__link">Privacy Policy</a></li>
+            <li><a href="#faq" class="footer__link">Termini di Servizio</a></li>
+            <li><a href="#faq" class="footer__link">Sicurezza &amp; GDPR</a></li>
+            <li><a href="#pricing" class="footer__link">Contattaci</a></li>
+          </ul>
+        </div>
+
+      </div>
+
+      <!-- Bottom Bar -->
+      <div class="footer__bottom">
+        <p class="footer__copyright">
+          &copy; <span id="currentYear">2026</span> Nebula Analytics Inc. Tutti i diritti riservati.
+        </p>
+
+        <!-- Social Media Icons (SVG) -->
+        <div class="footer__socials" aria-label="Profili Social">
+          <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" class="social-link" aria-label="Seguici su X / Twitter" data-cursor="hover">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+            </svg>
+          </a>
+          <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="social-link" aria-label="Repository GitHub" data-cursor="hover">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+            </svg>
+          </a>
+          <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" class="social-link" aria-label="Pagina LinkedIn" data-cursor="hover">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+            </svg>
+          </a>
+          <a href="https://discord.com" target="_blank" rel="noopener noreferrer" class="social-link" aria-label="Server Discord Community" data-cursor="hover">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.893.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- Back to Top Button -->
+  <button class="back-to-top" id="backToTopBtn" aria-label="Torna all'inizio della pagina" data-cursor="hover">
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M10 15V5M10 5L5 10M10 5L15 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+
+  <!-- JavaScript Modules -->
+  <script src="js/main.js" defer></script>
+</body>
+</html>

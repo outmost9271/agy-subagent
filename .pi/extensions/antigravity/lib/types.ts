@@ -1,0 +1,61 @@
+/**
+ * Types for the Antigravity CLI (`agy`) headless stream-json protocol.
+ *
+ * Reference: https://antigravity.google/docs/cli/headless/
+ */
+
+export interface AgyUsage {
+	input_tokens: number;
+	output_tokens: number;
+	thinking_tokens: number;
+	cache_read_tokens: number;
+	total_tokens: number;
+}
+
+export interface AgyResult {
+	conversation_id: string;
+	status: string;
+	response: string;
+	error?: string;
+	duration_seconds: number;
+	num_turns: number;
+	structured_output?: unknown;
+	json_schema?: unknown;
+	usage: AgyUsage;
+}
+
+export interface AgyInit {
+	cwd: string;
+	tools: string[];
+	permission_mode: string;
+	model?: string;
+	agent?: string;
+	json_schema?: unknown;
+}
+
+export interface AgyToolInfo {
+	name: string;
+	parameters: Record<string, unknown>;
+	output?: string;
+	error?: { type: string; message: string };
+}
+
+export interface AgyStepUpdate {
+	conversation_id: string;
+	step_index: number;
+	state: "ACTIVE" | "DONE";
+	step_type: string;
+	tool_name?: string;
+	text_delta?: string;
+	duration_seconds?: number;
+	usage?: AgyUsage;
+	tool_info?: AgyToolInfo;
+	subagent_info?: {
+		subagents: Array<{ type_name: string; role: string; conversation_id: string; log_uri?: string }>;
+	};
+}
+
+export type AgyEvent =
+	| { event: "init"; conversation_id: string; init: AgyInit }
+	| { event: "step_update"; step_update: AgyStepUpdate }
+	| { event: "result"; result: AgyResult };

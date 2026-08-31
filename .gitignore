@@ -1,0 +1,15 @@
+# Dipendenze e build
+node_modules/
+dist/
+
+# Ambienti e segreti
+.env
+.env.*
+
+# Log e temp
+*.log
+tmp/
+
+# OS
+Thumbs.db
+.DS_Store
