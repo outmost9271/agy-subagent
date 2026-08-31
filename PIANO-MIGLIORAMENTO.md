@@ -76,14 +76,16 @@
 
 **Accettazione:** 48 test verdi (formatTokens, formatDuration, applyStepUpdate, describeActiveStep, header/summary, preview output); smoke test end-to-end reale su protocollo NDJSON (`init/step_update/result`, usage delta sui DONE confermato).
 
-### Fase 3 — Memoria delle conversazioni 🟡
+### Fase 3 — Memoria delle conversazioni 🟡 ✅ _(completata)_
 
-**File coinvolti:** `index.ts` (+ `lib/conversations.ts`).
+**File coinvolti:** `index.ts` (+ nuovo `lib/conversations.ts`), `lib/types.ts`.
 
-- [ ] Persistenza dello stato in `details` (pattern ufficiale di pi): mappa `cwd → { lastConversationId, lastModel, ts }` ricostruita da `sessionManager.getBranch()` su `session_start` per supportare branch/fork.
-- [ ] `continueLast: true` usa la conversazione più recente **dello stesso cwd**; se assente, errore esplicito ("no previous conversation for this cwd").
-- [ ] Riepilogo in output: "resumed conversation <id> (N turni precedenti)".
-- [ ] (Opzionale) tool `agy_history`: elenca le conversazioni note nella sessione corrente con cwd/model/status.
+- [x] Persistenza dello stato via `details` (pattern ufficiale di pi): ogni `AgyRunDetails` include ora `cwd`; lo store (`ConversationRecord[]`) viene ricostruito da `sessionManager.getBranch()` su `session_start` (branch/fork compatibili) tramite `recordsFromBranch`.
+- [x] `continueLast: true` risolve la conversazione più recente **dello stesso cwd** (`latestForCwd` con chiave normalizzata, case-insensitive su Windows); se assente, errore esplicito. Rimossa la chiamata a `--continue` della CLI, che ignorava il working directory.
+- [x] Riepilogo in output: `resumed conversation <id> (N prior turn(s) in this session)` + `details.resumedFrom`.
+- [x] Nuovo tool `agy_history`: elenca le conversazioni della sessione (più recenti prima) con cwd/model/status/turni, senza chiamare la CLI.
+
+**Accettazione:** 56 test verdi (ricostruzione da branch, ordine cronologico, latest per cwd case-insensitive, dettagli legacy senza cwd ignorati, formattazione history).
 
 **Accettazione:** doppio `agy_run` con `continueLast` in una sessione ripristinata da fork continua la conversazione corretta (test con sessione sintetica).
 

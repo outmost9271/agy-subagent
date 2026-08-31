@@ -51,12 +51,21 @@ Comportamento:
   espansa, preview in vista compatta), notice di permessi e stderr tail in vista espansa.
 - Abort (Ctrl+C in pi) killa l'intero albero processi `agy` (su Windows via `taskkill /T /F`).
 - L'`usage` token di agy è riportato a pi (`Usage`), quindi compare nei totali di `/session`.
-- Dettagli persistiti: `conversationId`, `status`, durata, numero turni, notice di permessi soft-denied.
+- Dettagli persistiti: `conversationId`, `status`, `cwd`, durata, numero turni, snapshot di progresso,
+  notice di permessi soft-denied.
+- **Memoria conversazioni**: ogni run registra `conversationId + cwd` nei dettagli; lo store viene
+  ricostruito dal branch di sessione a ogni `session_start` (branch/fork compatibili).
+  - `continueLast: true` riprende la conversazione più recente **dello stesso cwd**; se assente,
+    errore esplicito (non usa il `--continue` della CLI, che ignora il working directory).
+  - `agy_history` elenca le conversazioni della sessione (più recenti prima) con i `conversationId`
+    da riusare in `agy_run`.
 - `agy` scrive file nel workspace condiviso: **evitare** task `agy_run` paralleli che mutano gli stessi file.
 
-### `agy_models` / `agy_agents`
+### `agy_models` / `agy_agents` / `agy_history`
 
-Elenchi a basso costo (`agy models`, `agy agents`) per scegliere `model` / `agent` in `agy_run`.
+- `agy models` / `agy agents`: elenchi a basso costo per scegliere `model` / `agent` in `agy_run`.
+- `agy_history`: conversazioni agy registrate nella sessione pi corrente (senza chiamare la CLI),
+  per recuperare un `conversationId` da passare a `agy_run`.
 
 ### `agy_doctor`
 

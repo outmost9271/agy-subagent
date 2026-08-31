@@ -79,20 +79,29 @@ export interface AgyRunProgress {
 	tokensOut: number;
 }
 
+/** Set when the run resumed a previous conversation via continueLast. */
+export interface ResumedConversation {
+	conversationId: string;
+	numTurns: number;
+}
+
 /** Details persisted for agy_run tool results (survives session branching). */
 export interface AgyRunDetails {
 	conversationId: string;
 	status: AgyStatus;
 	/** Full agent response (without the appended footer line). */
 	response: string;
+	/** Resolved absolute working directory of the run (used by conversation memory). */
+	cwd: string;
 	durationSeconds: number;
 	numTurns: number;
 	progress: AgyRunProgress;
 	softDeniedNotices: string[];
 	stderrTail: string[];
-	permissionMode?: string;
 	resolvedModel: string;
+	permissionMode?: string;
 	effort?: "low" | "medium" | "high";
 	agent?: string;
 	structuredOutput?: unknown;
+	resumedFrom?: ResumedConversation;
 }

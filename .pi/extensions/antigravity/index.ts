@@ -30,8 +30,15 @@ import {
 	formatRunSummary,
 	truncateOneline,
 } from "./lib/render.js";
-import { type AgyRunDetails, isSuccessfulStatus } from "./lib/types.js";
+import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
 import { describeStep, resolveCwd, toPiUsage } from "./lib/utils.js";
+import {
+	formatConversationList,
+	latestForCwd,
+	type ConversationRecord,
+	recordConversation,
+	recordsFromBranch,
+} from "./lib/conversations.js";
 
 const DEFAULT_TIMEOUT_MIN = 10;
 const MAX_TIMEOUT_MIN = 120;
@@ -61,7 +68,10 @@ const AGY_RUN_PARAMS = Type.Object({
 		Type.String({ description: "Resume a previous agy conversation by ID (from a previous run's details)." }),
 	),
 	continueLast: Type.Optional(
-		Type.Boolean({ description: "Resume the most recent agy conversation instead of starting fresh." }),
+		Type.Boolean({
+			description:
+				"Resume the most recent agy conversation recorded in this session for the same cwd. Fails explicitly when none exists; an explicit conversationId takes precedence.",
+		}),
 	),
 	jsonSchema: Type.Optional(
 		Type.String({
@@ -85,6 +95,14 @@ const AGY_RUN_PARAMS = Type.Object({
 const AGY_LIST_PARAMS = Type.Object({});
 
 export default function antigravityExtension(pi: ExtensionAPI) {
+	// Conversation memory: rebuilt from the session branch on (re)start, extended
+	// after every successful run. Branch order is chronological, so the last
+	// record per cwd is the most recent conversation for that directory.
+	let conversationRecords: ConversationRecord[] = [];
+
+	pi.on("session_start", async (_event, ctx) => {
+		conversationRecords = recordsFromBranch(ctx.sessionManager.getBranch());
+	});
 	pi.registerTool({
 		name: "agy_run",
 		label: "Antigravity Run",
@@ -122,6 +140,27 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				"--print-timeout",
 				`${timeoutMin}m`,
 			];
+
+			// continueLast: resolve the most recent conversation recorded in this
+			// session for the same cwd (reliable across branches/forks). An explicit
+			// conversationId always wins. We deliberately do NOT use agy's own
+			// `--continue`, which blindly resumes the CLI's last conversation
+			// regardless of working directory.
+			let resumedFrom: AgyRunDetails["resumedFrom"];
+			if (params.conversationId) {
+				args.push("--conversation", params.conversationId);
+			} else if (params.continueLast) {
+				const rec = latestForCwd(conversationRecords, cwd);
+				if (!rec) {
+					throw new Error(
+						`agy_run: continueLast is true but no previous conversation was recorded for cwd ${cwd} in this session. ` +
+							`Run agy_run without continueLast first (or pass an explicit conversationId).`,
+					);
+				}
+				args.push("--conversation", rec.conversationId);
+				resumedFrom = { conversationId: rec.conversationId, numTurns: rec.numTurns };
+			}
+
 			if (params.model) {
 				args.push("--model", params.model);
 			}
@@ -133,11 +172,6 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			}
 			if (params.agent) {
 				args.push("--agent", params.agent);
-			}
-			if (params.conversationId) {
-				args.push("--conversation", params.conversationId);
-			} else if (params.continueLast) {
-				args.push("--continue");
 			}
 			if (params.jsonSchema) {
 				args.push("--json-schema", params.jsonSchema);
@@ -220,6 +254,9 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			// `details` is not visible to the model: surface the conversation id in the
 			// content as well so the model can chain multi-turn runs via `conversationId`.
 			text += `\n\n[agy] conversationId: ${result.conversation_id} · status: ${result.status} · ${result.num_turns} turn(s) · ${result.duration_seconds.toFixed(1)}s`;
+			if (resumedFrom) {
+				text += `\n[agy] resumed conversation ${resumedFrom.conversationId} (${resumedFrom.numTurns} prior turn(s) in this session)`;
+			}
 			if (softDenied.length) {
 				text += `\n[agy] permission notices (actions soft-denied, grant via agy permissions or skipPermissions):\n${softDenied.join("\n")}`;
 			}
@@ -228,6 +265,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				conversationId: result.conversation_id,
 				status: result.status,
 				response: result.response.trim(),
+				cwd,
 				durationSeconds: result.duration_seconds,
 				numTurns: result.num_turns,
 				progress: {
@@ -242,7 +280,18 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				...(params.effort !== undefined ? { effort: params.effort as "low" | "medium" | "high" } : {}),
 				...((outcome.init?.agent ?? params.agent) !== undefined ? { agent: outcome.init?.agent ?? params.agent } : {}),
 				...(result.structured_output !== undefined ? { structuredOutput: result.structured_output } : {}),
+				...(resumedFrom !== undefined ? { resumedFrom } : {}),
 			};
+
+			// Extend the conversation memory (session_start rebuilds it from these
+			// details when the session is restored or forked).
+			recordConversation(conversationRecords, {
+				conversationId: details.conversationId,
+				cwd,
+				model: details.resolvedModel,
+				status: details.status,
+				numTurns: details.numTurns,
+			});
 
 			return {
 				content: [{ type: "text", text }],
@@ -365,6 +414,23 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		async execute() {
 			const report = await runDoctor();
 			return { content: [{ type: "text", text: formatDoctorReport(report) }], details: report };
+		},
+	});
+
+	pi.registerTool({
+		name: "agy_history",
+		label: "Antigravity History",
+		description:
+			"List agy conversations recorded in this pi session (most recent first, grouped per working directory). " +
+			"Use a listed conversationId with agy_run to continue that conversation.",
+		promptSnippet: "List agy conversations recorded in this session",
+		promptGuidelines: ["Use agy_history to find an existing conversationId before resuming work with agy_run."],
+		parameters: AGY_LIST_PARAMS,
+		async execute() {
+			return {
+				content: [{ type: "text", text: formatConversationList(conversationRecords) }],
+				details: { conversations: [...conversationRecords] },
+			};
 		},
 	});
 }
