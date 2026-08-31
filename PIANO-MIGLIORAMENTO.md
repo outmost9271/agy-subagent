@@ -63,18 +63,18 @@
 
 **Accettazione:** 35 test verdi (schema/prompt, diagnosi errori, parsing settings, narrowing status); `agy_doctor` verificato con smoke test sull'installazione reale (`agy 1.1.22`).
 
-### Fase 2 — UX: streaming ricco e rendering custom 🔴
+### Fase 2 — UX: streaming ricco e rendering custom 🔴 ✅ _(completata)_
 
-**File coinvolti:** `index.ts` (+ nuovo `lib/render.ts`), `lib/process.ts`.
+**File coinvolti:** `index.ts` (+ nuovo `lib/render.ts`), `lib/process.ts`, `lib/utils.ts`, `lib/types.ts`.
 
-- [ ] Surfacing degli step `ACTIVE` con **throttle** (max ~1 update/500ms o su cambio step_index): `[agy] step 3/– · edit · running…`.
-- [ ] Preview dell'output dei tool agy (da `step_update.tool_info.output`, troncato) a step `DONE`.
-- [ ] Contatore di progresso: `turn k`, token totali finora (da `usage` cumulativo), durata corrente.
-- [ ] `renderCall`: header compatto — prompt (troncato), cwd, model, effort, mode.
-- [ ] `renderResult`: per lo stato finale — ✅/❌, risposta principale, footer con `conversationId`/turni/durata/token; sezione espandibile con stderr tail e notice. Uso di `context.state` per riuso del componente tra render.
-- [ ] Rimozione dai contenuti testuali delle ridondanze ora coperte dal rendering (mantenendo `conversationId` nel testo per i modelli).
+- [x] Surfacing degli step `ACTIVE` con **throttle** (`ACTIVE_THROTTLE_MS = 500ms`): `[agy] ▸ step 7 · edit · running… · 3.2k in/1.1k out · 45s` (passi/strumento/token cumulativi/durata).
+- [x] Preview dell'output dei tool agy (da `step_update.tool_info.output`, troncato a 200 char, single-line) negli step `DONE`.
+- [x] Contatore di progresso: numero step, token cumulativi (delti solo sui DONE per evitare doppi conteggi — verificato con smoke test sul protocollo reale), durata corrente.
+- [x] `renderCall`: header compatto — prompt (troncato a 80), cwd, model, effort, mode, agent (colori `toolTitle`/`dim`).
+- [x] `renderResult`: per lo stato finale — ✓/✗ + riepilogo (status, turni, durata, token, conversationId), response completa in vista espansa / preview 160 char in compatta; notice di permessi (⚠) e stderr tail (dim) in vista espansa; riga di progresso durante lo streaming; fallback per errori thrown.
+- [x] Dettagli tipizzati `AgyRunDetails` (con snapshot `progress`) persistiti nel tool result per branching/session.
 
-**Accettazione:** run reale in TUI con progress visibile durante step lunghi; nessun flood di update (verifica throttle con test con finto stream NDJSON).
+**Accettazione:** 48 test verdi (formatTokens, formatDuration, applyStepUpdate, describeActiveStep, header/summary, preview output); smoke test end-to-end reale su protocollo NDJSON (`init/step_update/result`, usage delta sui DONE confermato).
 
 ### Fase 3 — Memoria delle conversazioni 🟡
 

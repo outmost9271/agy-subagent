@@ -42,7 +42,13 @@ Parametri principali:
 
 Comportamento:
 
-- Streaming degli step (tool call, risposte) verso la UI di pi via `onUpdate`.
+- Streaming live verso la UI di pi via `onUpdate`:
+  - step `DONE` sempre (tool call con comando + preview output troncato, risposte con token);
+  - step `ACTIVE` con throttle (500 ms) mentre un tool è in esecuzione lungo
+    (`[agy] ▸ step 7 · edit · running… · 3.2k in/1.1k out · 45s`).
+- Rendering custom in TUI: header compatto (prompt troncato, cwd, model, effort, mode) e
+  risultato con stato ✓/✗, turni, durata, token, `conversationId`, response (completa in vista
+  espansa, preview in vista compatta), notice di permessi e stderr tail in vista espansa.
 - Abort (Ctrl+C in pi) killa l'intero albero processi `agy` (su Windows via `taskkill /T /F`).
 - L'`usage` token di agy è riportato a pi (`Usage`), quindi compare nei totali di `/session`.
 - Dettagli persistiti: `conversationId`, `status`, durata, numero turni, notice di permessi soft-denied.

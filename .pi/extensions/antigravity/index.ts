@@ -17,10 +17,20 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
+import { Text } from "@earendil-works/pi-tui";
 import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
 import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
-import { isSuccessfulStatus } from "./lib/types.js";
+import {
+	ACTIVE_THROTTLE_MS,
+	applyStepUpdate,
+	createRunProgress,
+	describeActiveStep,
+	formatRunHeader,
+	formatRunSummary,
+	truncateOneline,
+} from "./lib/render.js";
+import { type AgyRunDetails, isSuccessfulStatus } from "./lib/types.js";
 import { describeStep, resolveCwd, toPiUsage } from "./lib/utils.js";
 
 const DEFAULT_TIMEOUT_MIN = 10;
@@ -141,15 +151,35 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				details: {},
 			});
 
+			// Live progress: DONE steps are always surfaced; ACTIVE steps are
+			// throttled to avoid flooding the TUI on long-running steps.
+			const progress = createRunProgress();
+			let lastActiveSentAt = 0;
+			const emit = (text: string) => {
+				onUpdate?.({ content: [{ type: "text", text }], details: {} });
+			};
+
 			const outcome = await runAgyStream({
 				args,
 				cwd,
 				timeoutMs: timeoutMin * 60_000 + 15_000,
 				signal,
 				onEvent: (event) => {
-					const line = describeStep(event);
-					if (line) {
-						onUpdate?.({ content: [{ type: "text", text: line }], details: {} });
+					if (event.event !== "step_update") {
+						return;
+					}
+					applyStepUpdate(progress, event.step_update);
+					if (event.step_update.state === "DONE") {
+						const line = describeStep(event);
+						if (line) {
+							emit(line);
+						}
+						return;
+					}
+					const now = Date.now();
+					if (now - lastActiveSentAt >= ACTIVE_THROTTLE_MS) {
+						lastActiveSentAt = now;
+						emit(describeActiveStep(progress, now));
 					}
 				},
 			});
@@ -194,23 +224,104 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				text += `\n[agy] permission notices (actions soft-denied, grant via agy permissions or skipPermissions):\n${softDenied.join("\n")}`;
 			}
 
+			const details: AgyRunDetails = {
+				conversationId: result.conversation_id,
+				status: result.status,
+				response: result.response.trim(),
+				durationSeconds: result.duration_seconds,
+				numTurns: result.num_turns,
+				progress: {
+					stepsDone: progress.doneSteps,
+					tokensIn: progress.tokensIn,
+					tokensOut: progress.tokensOut,
+				},
+				softDeniedNotices: softDenied,
+				stderrTail: outcome.stderrTail.slice(-10),
+				resolvedModel: outcome.init?.model ?? params.model ?? "(default)",
+				...(outcome.init?.permission_mode !== undefined ? { permissionMode: outcome.init.permission_mode } : {}),
+				...(params.effort !== undefined ? { effort: params.effort as "low" | "medium" | "high" } : {}),
+				...((outcome.init?.agent ?? params.agent) !== undefined ? { agent: outcome.init?.agent ?? params.agent } : {}),
+				...(result.structured_output !== undefined ? { structuredOutput: result.structured_output } : {}),
+			};
+
 			return {
 				content: [{ type: "text", text }],
-				details: {
-					conversationId: result.conversation_id,
-					status: result.status,
-					durationSeconds: result.duration_seconds,
-					numTurns: result.num_turns,
-					structuredOutput: result.structured_output,
-					permissionMode: outcome.init?.permission_mode,
-					resolvedModel: outcome.init?.model ?? params.model,
-					effort: params.effort,
-					agent: outcome.init?.agent ?? params.agent,
-					softDeniedNotices: softDenied,
-					stderrTail: outcome.stderrTail.slice(-10),
-				},
+				details,
 				usage: toPiUsage(result.usage),
 			};
+		},
+
+		renderCall(args, theme, context) {
+			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+			let content = theme.fg("toolTitle", theme.bold("agy_run "));
+			content += theme.fg(
+				"dim",
+				formatRunHeader({
+					prompt: args.prompt,
+					cwd: args.cwd,
+					model: args.model,
+					effort: args.effort,
+					mode: args.mode,
+					agent: args.agent,
+				}),
+			);
+			text.setText(content);
+			return text;
+		},
+
+		renderResult(result, { expanded, isPartial }, theme, context) {
+			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+			const d = result.details as AgyRunDetails | undefined;
+
+			// Streaming: show the latest progress line emitted via onUpdate.
+			if (isPartial) {
+				const last = [...result.content].reverse().find((c) => c.type === "text");
+				text.setText(theme.fg("muted", last ? truncateOneline(last.text, 160) : "running…"));
+				return text;
+			}
+
+			// Thrown errors (validation, abort, timeout): pi renders the error, but a
+			// compact header keeps the row readable.
+			if (!d) {
+				const first = result.content.find((c) => c.type === "text");
+				text.setText(theme.fg("error", `✗ ${first ? truncateOneline(first.text, 200) : "agy_run failed"}`));
+				return text;
+			}
+
+			const ok = isSuccessfulStatus(d.status);
+			const head = `${ok ? "✓" : "✗"} ${formatRunSummary({
+				status: d.status,
+				conversationId: d.conversationId,
+				numTurns: d.numTurns,
+				durationSeconds: d.durationSeconds,
+				tokensIn: d.progress.tokensIn,
+				tokensOut: d.progress.tokensOut,
+			})}`;
+			const lines: string[] = [theme.fg(ok ? "success" : "error", head)];
+
+			const response = d.response;
+			if (response) {
+				lines.push("");
+				if (expanded) {
+					lines.push(theme.fg("toolOutput", response));
+				} else {
+					lines.push(theme.fg("dim", truncateOneline(response, 160)));
+				}
+			}
+			if (expanded && d.softDeniedNotices.length) {
+				lines.push("");
+				for (const n of d.softDeniedNotices) {
+					lines.push(theme.fg("warning", `⚠ ${truncateOneline(n, 160)}`));
+				}
+			}
+			if (expanded && d.stderrTail.length) {
+				lines.push("");
+				for (const l of d.stderrTail) {
+					lines.push(theme.fg("dim", l));
+				}
+			}
+			text.setText(lines.join("\n"));
+			return text;
 		},
 	});
 

@@ -71,3 +71,28 @@ export type AgyEvent =
 	| { event: "init"; conversation_id: string; init: AgyInit }
 	| { event: "step_update"; step_update: AgyStepUpdate }
 	| { event: "result"; result: AgyResult };
+
+/** Snapshot of live run progress, persisted in tool result details. */
+export interface AgyRunProgress {
+	stepsDone: number;
+	tokensIn: number;
+	tokensOut: number;
+}
+
+/** Details persisted for agy_run tool results (survives session branching). */
+export interface AgyRunDetails {
+	conversationId: string;
+	status: AgyStatus;
+	/** Full agent response (without the appended footer line). */
+	response: string;
+	durationSeconds: number;
+	numTurns: number;
+	progress: AgyRunProgress;
+	softDeniedNotices: string[];
+	stderrTail: string[];
+	permissionMode?: string;
+	resolvedModel: string;
+	effort?: "low" | "medium" | "high";
+	agent?: string;
+	structuredOutput?: unknown;
+}

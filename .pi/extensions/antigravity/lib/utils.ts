@@ -8,6 +8,7 @@
 import { isAbsolute, resolve } from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { AgyEvent, AgyUsage } from "./types.js";
+import { OUTPUT_PREVIEW_CHARS, truncateOneline } from "./render.js";
 
 /** Map an agy usage payload onto pi's Usage shape (missing fields default to 0). */
 export function toPiUsage(u: AgyUsage | undefined): Usage {
@@ -65,6 +66,10 @@ export function describeStep(event: AgyEvent): string | undefined {
 		if (cmd) {
 			const first = (cmd.CommandLine as string) ?? (cmd.command as string) ?? (cmd.path as string) ?? undefined;
 			summary = typeof first === "string" ? ` ${first.slice(0, COMMAND_PREVIEW_CHARS)}` : "";
+		}
+		const output = s.tool_info?.output;
+		if (output && output.trim()) {
+			summary += ` → ${truncateOneline(output, OUTPUT_PREVIEW_CHARS)}`;
 		}
 		return `[agy] step ${s.step_index} · ${s.tool_name}${summary}`;
 	}
