@@ -52,7 +52,7 @@ export function resolveCwd(requested: string | undefined, sessionCwd: string): s
 }
 
 /** One-line progress summary for a DONE step; undefined when nothing worth surfacing. */
-export function describeStep(event: AgyEvent): string | undefined {
+export function describeStep(event: AgyEvent, opts?: { showToolOutput?: boolean }): string | undefined {
 	if (event.event !== "step_update") {
 		return undefined;
 	}
@@ -67,8 +67,9 @@ export function describeStep(event: AgyEvent): string | undefined {
 			const first = (cmd.CommandLine as string) ?? (cmd.command as string) ?? (cmd.path as string) ?? undefined;
 			summary = typeof first === "string" ? ` ${first.slice(0, COMMAND_PREVIEW_CHARS)}` : "";
 		}
+		const showToolOutput = opts?.showToolOutput ?? true;
 		const output = s.tool_info?.output;
-		if (output && output.trim()) {
+		if (showToolOutput && output && output.trim()) {
 			summary += ` → ${truncateOneline(output, OUTPUT_PREVIEW_CHARS)}`;
 		}
 		return `[agy] step ${s.step_index} · ${s.tool_name}${summary}`;

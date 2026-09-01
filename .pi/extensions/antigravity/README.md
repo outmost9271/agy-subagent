@@ -78,6 +78,44 @@ Diagnostica del setup locale, utilizzabile anche senza `agy` installato o autent
 
 Il report completo è in `details` del tool result; usare quando `agy_run` fallisce o prima del primo run.
 
+## Configurazione di progetto
+
+File opzionale `.pi/antigravity.json` (relativo alla directory di sessione). Precedenza:
+parametri espliciti del tool > config di progetto > default built-in.
+
+```jsonc
+{
+	"defaults": {
+		"model": "gemini-3.7-flash-high",
+		"effort": "medium",
+		"mode": "plan",
+		"timeoutMinutes": 20,
+		"agent": "coder",
+	},
+	"security": {
+		"allowSkipPermissions": false,
+		"maxTimeoutMinutes": 60,
+		"maxPromptChars": 100000,
+	},
+	"streaming": {
+		"stepThrottleMs": 500,
+		"showToolOutput": true,
+	},
+}
+```
+
+| Chiave                          | Default  | Effetto                                                                                          |
+| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `defaults.*`                    | —        | Valori applicati quando il tool non li specifica                                                 |
+| `security.allowSkipPermissions` | `false`  | Double opt-in: `skipPermissions: true` nel tool fallisce a meno che anche questa flag sia `true` |
+| `security.maxTimeoutMinutes`    | `120`    | Hard cap che vincola anche il parametro `timeoutMinutes` esplicito                               |
+| `security.maxPromptChars`       | `100000` | Limite lunghezza prompt                                                                          |
+| `streaming.stepThrottleMs`      | `500`    | Intervallo minimo tra update di step ACTIVE                                                      |
+| `streaming.showToolOutput`      | `true`   | Preview dell'output dei tool agy negli step DONE                                                 |
+
+Il file è ricaricato quando cambia mtime; se mancante si usano i default senza warning;
+se non valido si ricade sui default con un **warning una tantum** per path.
+
 ## Sicurezza
 
 - Di default `agy` gira senza `--dangerously-skip-permissions`: le azioni non autorizzate sono

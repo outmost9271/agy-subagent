@@ -40,12 +40,12 @@ export function diagnoseNoResult(exitCode: number | null, stderrTail: string[]):
 export const MAX_PROMPT_CHARS = 100_000;
 
 /** Reject empty/whitespace-only or oversized prompts before spawning agy. */
-export function validatePrompt(prompt: string): void {
+export function validatePrompt(prompt: string, maxChars: number = MAX_PROMPT_CHARS): void {
 	if (!prompt.trim()) {
 		throw new Error("agy_run: `prompt` is empty. Provide a self-contained task description.");
 	}
-	if (prompt.length > MAX_PROMPT_CHARS) {
-		throw new Error(`agy_run: \`prompt\` is too long (${prompt.length} chars, max ${MAX_PROMPT_CHARS}).`);
+	if (prompt.length > maxChars) {
+		throw new Error(`agy_run: \`prompt\` is too long (${prompt.length} chars, max ${maxChars}).`);
 	}
 }
 

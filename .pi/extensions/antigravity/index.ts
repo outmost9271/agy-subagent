@@ -18,11 +18,19 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { Text } from "@earendil-works/pi-tui";
+import { resolve } from "node:path";
+import {
+	ANTIGRAVITY_CONFIG_REL,
+	DEFAULT_TIMEOUT_MIN,
+	HARD_MAX_TIMEOUT_MIN,
+	loadConfig,
+	resolveRunOptions,
+	skipPermissionsBlocked,
+} from "./lib/config.js";
 import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
 import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import {
-	ACTIVE_THROTTLE_MS,
 	applyStepUpdate,
 	createRunProgress,
 	describeActiveStep,
@@ -39,9 +47,6 @@ import {
 	recordConversation,
 	recordsFromBranch,
 } from "./lib/conversations.js";
-
-const DEFAULT_TIMEOUT_MIN = 10;
-const MAX_TIMEOUT_MIN = 120;
 
 const AGY_RUN_PARAMS = Type.Object({
 	prompt: Type.String({
@@ -81,7 +86,7 @@ const AGY_RUN_PARAMS = Type.Object({
 	),
 	timeoutMinutes: Type.Optional(
 		Type.Number({
-			description: `Wall-clock limit in minutes (default ${DEFAULT_TIMEOUT_MIN}, max ${MAX_TIMEOUT_MIN}). The agy process is killed when exceeded.`,
+			description: `Wall-clock limit in minutes (default ${DEFAULT_TIMEOUT_MIN}, max ${HARD_MAX_TIMEOUT_MIN}). The agy process is killed when exceeded.`,
 		}),
 	),
 	skipPermissions: Type.Optional(
@@ -119,17 +124,30 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		],
 		parameters: AGY_RUN_PARAMS,
 		async execute(_toolCallId, params, signal, onUpdate, ctx) {
+			// Project config (optional .pi/antigravity.json): precedence is explicit
+			// tool parameters > project config > built-in defaults.
+			const cfgLoaded = await loadConfig(resolve(ctx.cwd, ANTIGRAVITY_CONFIG_REL));
+			const cfg = cfgLoaded.config;
+			if (cfgLoaded.warning) {
+				onUpdate?.({ content: [{ type: "text", text: `[agy] config warning: ${cfgLoaded.warning}` }], details: {} });
+			}
+
 			// Validate inputs before touching the process layer.
-			validatePrompt(params.prompt);
+			validatePrompt(params.prompt, cfg.security.maxPromptChars);
 			if (params.jsonSchema !== undefined) {
 				const check = validateJsonSchema(params.jsonSchema);
 				if (!check.ok) {
 					throw new Error(`agy_run: invalid jsonSchema parameter — ${check.error}.`);
 				}
 			}
+			const skipBlock = skipPermissionsBlocked(params.skipPermissions, cfg);
+			if (skipBlock) {
+				throw new Error(skipBlock);
+			}
 
+			const opts = resolveRunOptions(params, cfg);
+			const timeoutMin = opts.timeoutMinutes;
 			const cwd = resolveCwd(params.cwd, ctx.cwd);
-			const timeoutMin = Math.min(Math.max(params.timeoutMinutes ?? DEFAULT_TIMEOUT_MIN, 1), MAX_TIMEOUT_MIN);
 
 			const args: string[] = [
 				"-p",
@@ -161,17 +179,17 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				resumedFrom = { conversationId: rec.conversationId, numTurns: rec.numTurns };
 			}
 
-			if (params.model) {
-				args.push("--model", params.model);
+			if (opts.model) {
+				args.push("--model", opts.model);
 			}
-			if (params.effort) {
-				args.push("--effort", params.effort);
+			if (opts.effort) {
+				args.push("--effort", opts.effort);
 			}
-			if (params.mode) {
-				args.push("--mode", params.mode);
+			if (opts.mode) {
+				args.push("--mode", opts.mode);
 			}
-			if (params.agent) {
-				args.push("--agent", params.agent);
+			if (opts.agent) {
+				args.push("--agent", opts.agent);
 			}
 			if (params.jsonSchema) {
 				args.push("--json-schema", params.jsonSchema);
@@ -204,14 +222,14 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 					}
 					applyStepUpdate(progress, event.step_update);
 					if (event.step_update.state === "DONE") {
-						const line = describeStep(event);
+						const line = describeStep(event, { showToolOutput: cfg.streaming.showToolOutput });
 						if (line) {
 							emit(line);
 						}
 						return;
 					}
 					const now = Date.now();
-					if (now - lastActiveSentAt >= ACTIVE_THROTTLE_MS) {
+					if (now - lastActiveSentAt >= cfg.streaming.stepThrottleMs) {
 						lastActiveSentAt = now;
 						emit(describeActiveStep(progress, now));
 					}

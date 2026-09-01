@@ -89,26 +89,18 @@
 
 **Accettazione:** doppio `agy_run` con `continueLast` in una sessione ripristinata da fork continua la conversazione corretta (test con sessione sintetica).
 
-### Fase 4 — Configurazione di progetto 🟡
+### Fase 4 — Configurazione di progetto 🟡 ✅ _(completata)_
 
-**File coinvolti:** nuovo `lib/config.ts`, `index.ts`, `README.md`.
+**File coinvolti:** nuovo `lib/config.ts`, `index.ts`, `lib/diagnostics.ts`, `lib/utils.ts`.
 
-- [ ] Lettura opzionale di `.pi/antigravity.json` (validato con typebox):
+- [x] Lettura opzionale di `.pi/antigravity.json` (validato con typebox `Value`): `defaults` (model/effort/mode/timeoutMinutes/agent), `security` (allowSkipPermissions/maxTimeoutMinutes/maxPromptChars), `streaming` (stepThrottleMs/showToolOutput).
+- [x] Precedenza: parametri espliciti > config progetto > default built-in (`resolveRunOptions` puro e testato).
+- [x] `skipPermissions: true` fallisce con errore chiaro se `security.allowSkipPermissions` non è `true` in config (`skipPermissionsBlocked`, double opt-in).
+- [x] `maxTimeoutMinutes` come hard cap che vincola anche il parametro del chiamante (flag `timeoutCapped`).
+- [x] `security.maxPromptChars` collegato a `validatePrompt` (limite di Fase 1 ora configurabile); `streaming.stepThrottleMs` sostituisce la costante del throttle; `streaming.showToolOutput` toggle della preview output.
+- [x] Cache della config con invalidazione su mtime; config mancante → default senza warning; config invalida → warning una tantum per path + default.
 
-  ```jsonc
-  {
-  	"defaults": { "model": "gemini-3.7-flash-high", "effort": "medium", "timeoutMinutes": 20 },
-  	"security": { "allowSkipPermissions": false, "maxTimeoutMinutes": 60 },
-  	"streaming": { "stepThrottleMs": 500, "showToolOutput": true },
-  }
-  ```
-
-- [ ] Precedenza: parametri espliciti del tool > config di progetto > default built-in.
-- [ ] `skipPermissions: true` fallisce con errore chiaro se `security.allowSkipPermissions` non è `true` in config (double opt-in).
-- [ ] `maxTimeoutMinutes` come hard cap che vincola anche il parametro del chiamante.
-- [ ] Cache della config con invalidazione su mtime; config mancante/invalida → warning una tantum + default.
-
-**Accettazione:** test su merge dei default e su double opt-in di `skipPermissions`.
+**Accettazione:** 69 test verdi (schema typebox, normalizzazione, precedence/merge, cap timeout, double opt-in, cache+mtime, warning una tantum).
 
 ### Fase 5 — Parallelismo sicuro 🟢
 
