@@ -13,3 +13,6 @@ tmp/
 # OS
 Thumbs.db
 .DS_Store
+
+# Progetti di prova (sandbox) — contenuti sperimentali non tracciati
+sandbox/
