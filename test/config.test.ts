@@ -60,6 +60,7 @@ describe("resolveConfig", () => {
 			security: { allowSkipPermissions: true, maxTimeoutMinutes: 60, maxPromptChars: 5000 },
 			streaming: { stepThrottleMs: 250, showToolOutput: false, heartbeatMs: 10_000 },
 			parallelism: { sameCwd: "fail" },
+			limits: { maxOutputBytes: 51_200, maxOutputLines: 2_000 }, // pi defaults: 50KiB / 2000
 		});
 	});
 

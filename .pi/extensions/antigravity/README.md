@@ -52,7 +52,13 @@ Comportamento:
 - Abort (Ctrl+C in pi) killa l'intero albero processi `agy` (su Windows via `taskkill /T /F`).
 - L'`usage` token di agy è riportato a pi (`Usage`), quindi compare nei totali di `/session`.
 - Dettagli persistiti: `conversationId`, `status`, `cwd`, durata, numero turni, snapshot di progresso,
-  notice di permessi soft-denied.
+  notice di permessi soft-denied, flag `responseTruncated`/`fullOutputPath`.
+- **Output policy** (parametro `outputMode`):
+  - `"full"` (default): la response torna al modello verbatim, senza truncation;
+  - `"tail"`: sopra le soglie `limits.*` (50 KiB / 2000 righe di default) viene restituita solo la
+    coda della response (dove finiscono conclusioni/esiti QA), il testo integrale viene salvato su
+    file (`%TEMP%\antigravity-runs\`) e il path è comunicato nel risultato (`details.fullOutputPath`).
+  - `structured_output` non è mai troncato.
 - **Memoria conversazioni**: ogni run registra `conversationId + cwd` nei dettagli; lo store viene
   ricostruito dal branch di sessione a ogni `session_start` (branch/fork compatibili).
   - `continueLast: true` riprende la conversazione più recente **dello stesso cwd**; se assente,
@@ -118,6 +124,8 @@ parametri espliciti del tool > config di progetto > default built-in.
 | `security.maxPromptChars`       | `100000` | Limite lunghezza prompt                                                                                                                                                           |
 | `streaming.stepThrottleMs`      | `500`    | Intervallo minimo tra update di step ACTIVE                                                                                                                                       |
 | `streaming.showToolOutput`      | `true`   | Preview dell'output dei tool agy negli step DONE                                                                                                                                  |
+| `limits.maxOutputBytes`         | `51200`  | Soglia byte per la truncation della response (solo con `outputMode: "tail"`; default allineato a pi: 50 KiB)                                                                      |
+| `limits.maxOutputLines`         | `2000`   | Soglia righe per la truncation della response (solo con `outputMode: "tail"`)                                                                                                     |
 | `parallelism.sameCwd`           | `"fail"` | Comportamento quando un altro run agy detiene lo stesso cwd: `"fail"` fallisce subito con errore azionabile, `"wait"` mette in coda (l'abort della chiamata in attesa la sblocca) |
 
 Il file è ricaricato quando cambia mtime; se mancante si usano i default senza warning;

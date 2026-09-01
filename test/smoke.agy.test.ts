@@ -11,8 +11,10 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { readFile, rm } from "node:fs/promises";
 import { runDoctor } from "../.pi/extensions/antigravity/lib/doctor.js";
 import { runAgyStream } from "../.pi/extensions/antigravity/lib/process.js";
+import { shapeResponse } from "../.pi/extensions/antigravity/lib/output.js";
 import { isSuccessfulStatus } from "../.pi/extensions/antigravity/lib/types.js";
 
 const enabled = process.env.AGY_SMOKE === "1";
@@ -90,4 +92,37 @@ d("smoke: real agy CLI", () => {
 		expect(outcome.timedOut).toBe(true);
 		expect(outcome.result).toBeUndefined();
 	}, 30_000);
+
+	it(
+		"shapeResponse tail mode truncates a real response and writes the full text",
+		async () => {
+			const outcome = await runAgyStream({
+				args: [
+					"-p",
+					"Write a 10-line story about a robot, one sentence per line.",
+					...BASE_ARGS,
+					"--print-timeout",
+					"3m",
+				],
+				cwd: process.cwd(),
+				timeoutMs: 3 * 60_000 + 15_000,
+			});
+			expect(outcome.result).toBeDefined();
+			expect(isSuccessfulStatus(outcome.result!.status)).toBe(true);
+
+			// Tiny thresholds force truncation on a real response.
+			const shaped = await shapeResponse(outcome.result!.response.trim(), {
+				mode: "tail",
+				limits: { maxBytes: 200, maxLines: 3 },
+			});
+			expect(shaped.truncated).toBe(true);
+			expect(shaped.fullOutputPath).toBeTruthy();
+			expect(shaped.notice).toMatch(/Full output saved to:/);
+			// The saved file holds the FULL response.
+			const saved = await readFile(shaped.fullOutputPath!, "utf8");
+			expect(saved).toBe(outcome.result!.response.trim());
+			await rm(shaped.fullOutputPath!, { force: true });
+		},
+		3 * 60_000 + 30_000,
+	);
 });

@@ -165,29 +165,33 @@ lunga agy invia _un solo_ `ACTIVE` all'inizio; inoltre il campo `text_delta` di 
 flood (max 1 update/heartbeatMs); smoke sul protocollo reale: somma dei `text_delta` = lunghezza
 esatta della response (884 = 884), nessun doppio conteggio.
 
-### Fase 7b — Truncation dell'output con le utility ufficiali di pi 🟢
+### Fase 7b — Truncation dell'output con le utility ufficiali di pi 🟢 ✅ _(completata)_
 
 **Problema:** report QA osservato ~centinaia di KB di response: consuma context del modello.
 pi **richiede** la truncation per i tool (`docs/extensions.md → Output Truncation`) e fornisce
-utility pronte: `truncateTail`, `writeTempFile`, `formatSize`, `DEFAULT_MAX_BYTES/LINES`.
+utility pronte: `truncateTail`, `formatSize`, `DEFAULT_MAX_BYTES/LINES`. Nota: `writeTempFile`
+non è esportata dalla versione installata di pi → writer custom iniettabile in `lib/output.ts`
+(`createTempWriter`, file markdown in `%TEMP%\antigravity-runs\`).
 
-**File coinvolti:** `index.ts`, `lib/config.ts` (nuovo `limits`), test.
+**File coinvolti:** nuovo `lib/output.ts`, `index.ts`, `lib/config.ts` (nuovo `limits`), `lib/types.ts`, test.
 
-- [ ] Parametro tool `outputMode`: `"full" | "tail"` (default `"full"`) — `"tail"` conserva la
+- [x] Parametro tool `outputMode`: `"full" | "tail"` (default `"full"`) — `"tail"` conserva la
       coda della response (dove finiscono conclusioni/esiti QA).
-- [ ] Soglie configurabili via `antigravity.json` → `limits.maxOutputBytes` (default 50KB) e
-      `limits.maxOutputLines` (default 2000), allineate ai default di pi.
-- [ ] Comportamento: se la response supera le soglie → `truncateTail` + `writeTempFile` del testo
-      integrale + riga `[agy] output truncated: … Full output saved to: <path>]`; in `details` si
-      salvano `responseTruncated: boolean` e `fullOutputPath` (il rendering della Fase 2 già mostra
-      preview compatta, quindi la TUI non cambia).
-- [ ] `structured_output` non troncato (payload già strutturato e compatto).
-- [ ] Documentare nel `description` del tool il comportamento di default.
-- [ ] Test: response sopra soglia → tail + path presente; sotto soglia → invariata; config override
-      delle soglie; `outputMode: "full"` bypassa sempre la truncation.
+- [x] Soglie configurabili via `antigravity.json` → `limits.maxOutputBytes` (default 51.200 =
+      50 KiB, da `DEFAULT_MAX_BYTES` di pi) e `limits.maxOutputLines` (default 2000).
+- [x] Comportamento: response oltre soglia → `truncateTail` + salvataggio del testo integrale +
+      notice `[agy] output truncated: … Full output saved to: <path>`; in `details` sono presenti
+      `responseTruncated: true` e `fullOutputPath` (dettagli.response resta completa per la vista
+      espansa della TUI; il rendering mostra il path del file in modalità espansa).
+- [x] `structured_output` non troncato (applicato solo alla response).
+- [x] Documentato nel `description` del tool e nel README (tabella config + sezione Output policy).
+- [x] Test: 90 verdi — full bypass anche su 500KB, short response intatta, tail-bytes con
+      conservazione della coda, scrittura del testo integrale su file verificata, soglie custom
+      per righe, response vuota; smoke gated con run reale (5/5): response reale troncata a
+      soglie minime e file integrale confrontato byte-per-byte.
 
-**Accettazione:** response da 200KB sintetica → content ≤ soglia, full output su file, path
-comunicato al modello; test verdi.
+**Accettazione:** ✅ — response sopra soglia → content ≤ soglia, full output su file, path
+comunicato al modello; `outputMode: "full"` bypassa sempre (verificato su 500KB).
 
 ### Fase 7c — Diffstat del workspace nel risultato 🟢
 

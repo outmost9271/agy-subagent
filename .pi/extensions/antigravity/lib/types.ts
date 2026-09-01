@@ -104,4 +104,8 @@ export interface AgyRunDetails {
 	agent?: string;
 	structuredOutput?: unknown;
 	resumedFrom?: ResumedConversation;
+	/** True when the model-facing response was tail-truncated (full text on disk). */
+	responseTruncated?: boolean;
+	/** Path of the file with the full response (set when truncated). */
+	fullOutputPath?: string;
 }

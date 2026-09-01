@@ -13,6 +13,7 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "@earendil-works/pi-coding-agent";
 import type { SameCwdStrategy } from "./parallelism.js";
 
 export const ANTIGRAVITY_CONFIG_REL = ".pi/antigravity.json";
@@ -58,6 +59,13 @@ export const AntigravityConfigSchema = Type.Object({
 			sameCwd: Type.Optional(Type.Union([Type.Literal("fail"), Type.Literal("wait")])),
 		}),
 	),
+	limits: Type.Optional(
+		Type.Object({
+			/** Output truncation thresholds (only when outputMode is "tail"). Defaults match pi: 50KB / 2000 lines. */
+			maxOutputBytes: Type.Optional(Type.Integer({ minimum: 1_000, maximum: 10_000_000 })),
+			maxOutputLines: Type.Optional(Type.Integer({ minimum: 10, maximum: 100_000 })),
+		}),
+	),
 });
 
 export type AntigravityConfigFile = Static<typeof AntigravityConfigSchema>;
@@ -83,6 +91,10 @@ export interface ResolvedConfig {
 	parallelism: {
 		sameCwd: SameCwdStrategy;
 	};
+	limits: {
+		maxOutputBytes: number;
+		maxOutputLines: number;
+	};
 }
 
 export const BUILTIN_CONFIG: ResolvedConfig = {
@@ -100,6 +112,10 @@ export const BUILTIN_CONFIG: ResolvedConfig = {
 	parallelism: {
 		sameCwd: "fail",
 	},
+	limits: {
+		maxOutputBytes: DEFAULT_MAX_BYTES,
+		maxOutputLines: DEFAULT_MAX_LINES,
+	},
 };
 
 /** Normalize a parsed config file onto full defaults (only known keys). */
@@ -109,6 +125,7 @@ export function resolveConfig(file: AntigravityConfigFile | undefined): Resolved
 	const s = f.security ?? {};
 	const st = f.streaming ?? {};
 	const par = f.parallelism ?? {};
+	const lim = f.limits ?? {};
 	return {
 		defaults: {
 			...(d.model !== undefined ? { model: d.model } : {}),
@@ -129,6 +146,10 @@ export function resolveConfig(file: AntigravityConfigFile | undefined): Resolved
 		},
 		parallelism: {
 			sameCwd: par.sameCwd ?? BUILTIN_CONFIG.parallelism.sameCwd,
+		},
+		limits: {
+			maxOutputBytes: lim.maxOutputBytes ?? BUILTIN_CONFIG.limits.maxOutputBytes,
+			maxOutputLines: lim.maxOutputLines ?? BUILTIN_CONFIG.limits.maxOutputLines,
 		},
 	};
 }

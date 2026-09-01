@@ -31,6 +31,7 @@ import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
 import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import { CwdLock } from "./lib/parallelism.js";
+import { shapeResponse, type OutputMode } from "./lib/output.js";
 import { formatRunHeader, formatRunSummary, RunProgressReporter, truncateOneline } from "./lib/render.js";
 import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
 import { resolveCwd, toPiUsage } from "./lib/utils.js";
@@ -76,6 +77,12 @@ const AGY_RUN_PARAMS = Type.Object({
 		Type.String({
 			description:
 				"JSON schema (string) to enforce a structured answer. The parsed object is returned in details.structuredOutput.",
+		}),
+	),
+	outputMode: Type.Optional(
+		StringEnum(["full", "tail"], {
+			description:
+				'How to shape the response returned to the model. "full" (default) returns it verbatim; "tail" keeps only the last 50KB/2000 lines when exceeded (thresholds configurable via .pi/antigravity.json limits.*) and saves the full text to a file whose path is returned in the result. structured_output is never truncated.',
 		}),
 	),
 	timeoutMinutes: Type.Optional(
@@ -261,7 +268,16 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				);
 			}
 
-			let text = result.response.trim() || "(agy returned an empty response)";
+			// Output policy: "full" (default) passes the response through verbatim;
+			// "tail" truncates to the configured thresholds and saves the full text.
+			const shaped = await shapeResponse(result.response.trim(), {
+				mode: (params.outputMode ?? "full") as OutputMode,
+				limits: { maxBytes: cfg.limits.maxOutputBytes, maxLines: cfg.limits.maxOutputLines },
+			});
+			let text = shaped.text || "(agy returned an empty response)";
+			if (shaped.truncated && shaped.notice) {
+				text += `\n${shaped.notice}`;
+			}
 			if (result.structured_output !== undefined) {
 				text += `\n\nstructured_output:\n${JSON.stringify(result.structured_output, null, 2)}`;
 			}
@@ -292,6 +308,8 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				...((outcome.init?.agent ?? params.agent) !== undefined ? { agent: outcome.init?.agent ?? params.agent } : {}),
 				...(result.structured_output !== undefined ? { structuredOutput: result.structured_output } : {}),
 				...(resumedFrom !== undefined ? { resumedFrom } : {}),
+				...(shaped.truncated ? { responseTruncated: true } : {}),
+				...(shaped.fullOutputPath !== undefined ? { fullOutputPath: shaped.fullOutputPath } : {}),
 			};
 
 			// Extend the conversation memory (session_start rebuilds it from these
@@ -373,6 +391,10 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				for (const n of d.softDeniedNotices) {
 					lines.push(theme.fg("warning", `⚠ ${truncateOneline(n, 160)}`));
 				}
+			}
+			if (expanded && d.fullOutputPath) {
+				lines.push("");
+				lines.push(theme.fg("dim", `full output: ${d.fullOutputPath}`));
 			}
 			if (expanded && d.stderrTail.length) {
 				lines.push("");
