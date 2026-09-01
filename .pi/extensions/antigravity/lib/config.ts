@@ -13,6 +13,7 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
+import type { SameCwdStrategy } from "./parallelism.js";
 
 export const ANTIGRAVITY_CONFIG_REL = ".pi/antigravity.json";
 
@@ -49,6 +50,12 @@ export const AntigravityConfigSchema = Type.Object({
 			showToolOutput: Type.Optional(Type.Boolean()),
 		}),
 	),
+	parallelism: Type.Optional(
+		Type.Object({
+			/** What to do when another agy run holds the same cwd: fail fast (default) or queue. */
+			sameCwd: Type.Optional(Type.Union([Type.Literal("fail"), Type.Literal("wait")])),
+		}),
+	),
 });
 
 export type AntigravityConfigFile = Static<typeof AntigravityConfigSchema>;
@@ -70,6 +77,9 @@ export interface ResolvedConfig {
 		stepThrottleMs: number;
 		showToolOutput: boolean;
 	};
+	parallelism: {
+		sameCwd: SameCwdStrategy;
+	};
 }
 
 export const BUILTIN_CONFIG: ResolvedConfig = {
@@ -83,6 +93,9 @@ export const BUILTIN_CONFIG: ResolvedConfig = {
 		stepThrottleMs: DEFAULT_STEP_THROTTLE_MS,
 		showToolOutput: true,
 	},
+	parallelism: {
+		sameCwd: "fail",
+	},
 };
 
 /** Normalize a parsed config file onto full defaults (only known keys). */
@@ -91,6 +104,7 @@ export function resolveConfig(file: AntigravityConfigFile | undefined): Resolved
 	const d = f.defaults ?? {};
 	const s = f.security ?? {};
 	const st = f.streaming ?? {};
+	const par = f.parallelism ?? {};
 	return {
 		defaults: {
 			...(d.model !== undefined ? { model: d.model } : {}),
@@ -107,6 +121,9 @@ export function resolveConfig(file: AntigravityConfigFile | undefined): Resolved
 		streaming: {
 			stepThrottleMs: st.stepThrottleMs ?? BUILTIN_CONFIG.streaming.stepThrottleMs,
 			showToolOutput: st.showToolOutput ?? BUILTIN_CONFIG.streaming.showToolOutput,
+		},
+		parallelism: {
+			sameCwd: par.sameCwd ?? BUILTIN_CONFIG.parallelism.sameCwd,
 		},
 	};
 }

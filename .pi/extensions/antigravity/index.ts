@@ -30,6 +30,7 @@ import {
 import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
 import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
+import { CwdLock } from "./lib/parallelism.js";
 import {
 	applyStepUpdate,
 	createRunProgress,
@@ -100,6 +101,8 @@ const AGY_RUN_PARAMS = Type.Object({
 const AGY_LIST_PARAMS = Type.Object({});
 
 export default function antigravityExtension(pi: ExtensionAPI) {
+	// Serializes agy runs on the same cwd (agy mutates the shared workspace).
+	const cwdLock = new CwdLock();
 	// Conversation memory: rebuilt from the session branch on (re)start, extended
 	// after every successful run. Branch order is chronological, so the last
 	// record per cwd is the most recent conversation for that directory.
@@ -115,12 +118,13 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			"Delegate a self-contained coding task to the Antigravity CLI agent (Google `agy`) as an external sub-agent. " +
 			"The agent runs headless in the given working directory: it can plan, read and edit files, and run commands autonomously, then returns its final response. " +
 			"Use for bounded, well-specified subtasks (implement a module, fix a failing test, run research over the codebase). " +
-			"Note: the sub-agent shares the workspace and may modify files; avoid running multiple agy_run tasks that write to the same files in parallel.",
+			"Note: the sub-agent shares the workspace and may modify files; concurrent runs on the same cwd are serialized " +
+			"(fail fast by default, configurable via .pi/antigravity.json parallelism.sameCwd).",
 		promptSnippet: "Delegate a self-contained coding task to the Antigravity CLI (agy) sub-agent",
 		promptGuidelines: [
 			"Use agy_run to delegate a bounded, self-contained coding subtask to the Antigravity CLI agent; write the prompt with all needed context and the expected deliverable.",
 			"Use agy_models before pinning model in agy_run; do not guess model slugs.",
-			"Do not run multiple agy_run tasks that mutate the same files in parallel; agy shares the workspace with this session.",
+			"agy_run tasks mutate the shared workspace: concurrent runs on the same cwd are serialized (fail fast by default; .pi/antigravity.json parallelism.sameCwd can queue them instead).",
 		],
 		parameters: AGY_RUN_PARAMS,
 		async execute(_toolCallId, params, signal, onUpdate, ctx) {
@@ -203,6 +207,10 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				details: {},
 			});
 
+			// Serialize concurrent runs on the same cwd (agy mutates the shared
+			// workspace): fail fast (default) or queue, per project config.
+			const releaseLock = await cwdLock.acquire(cwd, cfg.parallelism.sameCwd, signal);
+
 			// Live progress: DONE steps are always surfaced; ACTIVE steps are
 			// throttled to avoid flooding the TUI on long-running steps.
 			const progress = createRunProgress();
@@ -211,30 +219,35 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				onUpdate?.({ content: [{ type: "text", text }], details: {} });
 			};
 
-			const outcome = await runAgyStream({
-				args,
-				cwd,
-				timeoutMs: timeoutMin * 60_000 + 15_000,
-				signal,
-				onEvent: (event) => {
-					if (event.event !== "step_update") {
-						return;
-					}
-					applyStepUpdate(progress, event.step_update);
-					if (event.step_update.state === "DONE") {
-						const line = describeStep(event, { showToolOutput: cfg.streaming.showToolOutput });
-						if (line) {
-							emit(line);
+			let outcome: Awaited<ReturnType<typeof runAgyStream>>;
+			try {
+				outcome = await runAgyStream({
+					args,
+					cwd,
+					timeoutMs: timeoutMin * 60_000 + 15_000,
+					signal,
+					onEvent: (event) => {
+						if (event.event !== "step_update") {
+							return;
 						}
-						return;
-					}
-					const now = Date.now();
-					if (now - lastActiveSentAt >= cfg.streaming.stepThrottleMs) {
-						lastActiveSentAt = now;
-						emit(describeActiveStep(progress, now));
-					}
-				},
-			});
+						applyStepUpdate(progress, event.step_update);
+						if (event.step_update.state === "DONE") {
+							const line = describeStep(event, { showToolOutput: cfg.streaming.showToolOutput });
+							if (line) {
+								emit(line);
+							}
+							return;
+						}
+						const now = Date.now();
+						if (now - lastActiveSentAt >= cfg.streaming.stepThrottleMs) {
+							lastActiveSentAt = now;
+							emit(describeActiveStep(progress, now));
+						}
+					},
+				});
+			} finally {
+				releaseLock();
+			}
 
 			if (outcome.aborted) {
 				throw new Error("agy run aborted.");

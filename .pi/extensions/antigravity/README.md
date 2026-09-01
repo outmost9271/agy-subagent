@@ -59,7 +59,10 @@ Comportamento:
     errore esplicito (non usa il `--continue` della CLI, che ignora il working directory).
   - `agy_history` elenca le conversazioni della sessione (più recenti prima) con i `conversationId`
     da riusare in `agy_run`.
-- `agy` scrive file nel workspace condiviso: **evitare** task `agy_run` paralleli che mutano gli stessi file.
+- `agy` scrive file nel workspace condiviso: le esecuzioni concorrenti sullo stesso cwd sono
+  **serializzate con un lock per-cwd** (fallimento immediato di default; `parallelism.sameCwd: "wait"`
+  per accodare). Task su cwd diversi restano paralleli. Gli agy_run di sessioni pi distinte
+  (processi separati) NON sono coordinati tra loro.
 
 ### `agy_models` / `agy_agents` / `agy_history`
 
@@ -101,17 +104,21 @@ parametri espliciti del tool > config di progetto > default built-in.
 		"stepThrottleMs": 500,
 		"showToolOutput": true,
 	},
+	"parallelism": {
+		"sameCwd": "fail",
+	},
 }
 ```
 
-| Chiave                          | Default  | Effetto                                                                                          |
-| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `defaults.*`                    | —        | Valori applicati quando il tool non li specifica                                                 |
-| `security.allowSkipPermissions` | `false`  | Double opt-in: `skipPermissions: true` nel tool fallisce a meno che anche questa flag sia `true` |
-| `security.maxTimeoutMinutes`    | `120`    | Hard cap che vincola anche il parametro `timeoutMinutes` esplicito                               |
-| `security.maxPromptChars`       | `100000` | Limite lunghezza prompt                                                                          |
-| `streaming.stepThrottleMs`      | `500`    | Intervallo minimo tra update di step ACTIVE                                                      |
-| `streaming.showToolOutput`      | `true`   | Preview dell'output dei tool agy negli step DONE                                                 |
+| Chiave                          | Default  | Effetto                                                                                                                                                                           |
+| ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaults.*`                    | —        | Valori applicati quando il tool non li specifica                                                                                                                                  |
+| `security.allowSkipPermissions` | `false`  | Double opt-in: `skipPermissions: true` nel tool fallisce a meno che anche questa flag sia `true`                                                                                  |
+| `security.maxTimeoutMinutes`    | `120`    | Hard cap che vincola anche il parametro `timeoutMinutes` esplicito                                                                                                                |
+| `security.maxPromptChars`       | `100000` | Limite lunghezza prompt                                                                                                                                                           |
+| `streaming.stepThrottleMs`      | `500`    | Intervallo minimo tra update di step ACTIVE                                                                                                                                       |
+| `streaming.showToolOutput`      | `true`   | Preview dell'output dei tool agy negli step DONE                                                                                                                                  |
+| `parallelism.sameCwd`           | `"fail"` | Comportamento quando un altro run agy detiene lo stesso cwd: `"fail"` fallisce subito con errore azionabile, `"wait"` mette in coda (l'abort della chiamata in attesa la sblocca) |
 
 Il file è ricaricato quando cambia mtime; se mancante si usano i default senza warning;
 se non valido si ricade sui default con un **warning una tantum** per path.

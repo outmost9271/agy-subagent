@@ -59,6 +59,7 @@ describe("resolveConfig", () => {
 			defaults: { model: "gemini-3.7-flash-high", effort: "medium", mode: "plan", timeoutMinutes: 20, agent: "coder" },
 			security: { allowSkipPermissions: true, maxTimeoutMinutes: 60, maxPromptChars: 5000 },
 			streaming: { stepThrottleMs: 250, showToolOutput: false },
+			parallelism: { sameCwd: "fail" },
 		});
 	});
 

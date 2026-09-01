@@ -102,15 +102,17 @@
 
 **Accettazione:** 69 test verdi (schema typebox, normalizzazione, precedence/merge, cap timeout, double opt-in, cache+mtime, warning una tantum).
 
-### Fase 5 — Parallelismo sicuro 🟢
+### Fase 5 — Parallelismo sicuro 🟢 ✅ _(completata)_
 
-**File coinvolti:** `index.ts`, `lib/process.ts`.
+**File coinvolti:** nuovo `lib/parallelism.ts`, `index.ts`, `lib/config.ts`.
 
-- [ ] Lock per-cwd in-process (`Map<cwd, Promise>`): un secondo `agy_run` sullo stesso cwd attende o fallisce subito con messaggio esplicito (configurabile in `antigravity.json`).
-- [ ] Warning nella documentazione e nei `promptGuidelines` già allineati; aggiornare il testo del tool `agy_run`.
-- [ ] (Opzionale, solo se richiesto) modalità `worktree: true` che crea un git worktree temporaneo per run isolati e riporta i diff al termine.
+- [x] Lock per-cwd in-process (`CwdLock`): mutex con coda per cwd normalizzato (case-insensitive su Windows); i waiter in coda non contano come holder.
+- [x] Strategia configurabile in `antigravity.json` (`parallelism.sameCwd`): `"fail"` (default) fallisce subito con errore azionabile; `"wait"` accoda e si sblocca al rilascio o all'abort del signal (race con `Promise.race`, release della gate per non bloccare la coda).
+- [x] Il lock copre lo spawn fino all'exit del processo agy (`try/finally` attorno a `runAgyStream`); task su cwd diversi restano paralleli. Lock interno al processo pi: sessioni distinte non coordinate (documentato).
+- [x] Testo del tool `agy_run` e `promptGuidelines` aggiornati; sezione parallelism nel README.
+- [ ] _(opzionale, rimandato)_ modalità `worktree: true` con worktree git temporanei e diff al termine — solo su richiesta esplicita.
 
-**Accettazione:** due `agy_run` concorrenti sullo stesso cwd non si sovrappongono (test con lock simulato).
+**Accettazione:** 75 test verdi (acquire/release, fail-vs-wait, accodamento FIFO, abort in attesa, indipendenza tra cwd, collisione case-insensitive).
 
 ### Fase 6 — Docs, QA e release 🟢
 
