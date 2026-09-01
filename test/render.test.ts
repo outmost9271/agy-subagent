@@ -8,6 +8,7 @@ import {
 	formatRunHeader,
 	formatRunSummary,
 	formatTokens,
+	RunProgressReporter,
 	truncateOneline,
 } from "../.pi/extensions/antigravity/lib/render.js";
 import { describeStep } from "../.pi/extensions/antigravity/lib/utils.js";
@@ -175,5 +176,181 @@ describe("ACTIVE_THROTTLE_MS", () => {
 	it("keeps the throttle sane for TUI updates", () => {
 		expect(ACTIVE_THROTTLE_MS).toBeGreaterThanOrEqual(200);
 		expect(ACTIVE_THROTTLE_MS).toBeLessThanOrEqual(2000);
+	});
+});
+
+describe("charsGenerated (text_delta + tool output)", () => {
+	it("accumulates text_delta chunk lengths across ACTIVE events", () => {
+		const p = createRunProgress();
+		applyStepUpdate(p, step({ step_index: 1, step_type: "agent_response", text_delta: "Hello " }));
+		applyStepUpdate(p, step({ step_index: 1, step_type: "agent_response", text_delta: "world" }));
+		expect(p.charsGenerated).toBe(11);
+	});
+
+	it("counts tool output once per step (ACTIVE + DONE of the same step)", () => {
+		const p = createRunProgress();
+		const output = "x".repeat(100);
+		applyStepUpdate(p, step({ step_index: 2, tool_name: "run", tool_info: { name: "run", parameters: {}, output } }));
+		applyStepUpdate(
+			p,
+			step({ step_index: 2, state: "DONE", tool_name: "run", tool_info: { name: "run", parameters: {}, output } }),
+		);
+		expect(p.charsGenerated).toBe(100);
+	});
+
+	it("counts output present only on DONE", () => {
+		const p = createRunProgress();
+		applyStepUpdate(p, step({ step_index: 3, tool_name: "run" }));
+		expect(p.charsGenerated).toBe(0);
+		applyStepUpdate(
+			p,
+			step({
+				step_index: 3,
+				state: "DONE",
+				tool_name: "run",
+				tool_info: { name: "run", parameters: {}, output: "abcde" },
+			}),
+		);
+		expect(p.charsGenerated).toBe(5);
+	});
+
+	it("describeActiveStep includes chars only when present", () => {
+		const p = createRunProgress(0);
+		p.charsGenerated = 2400;
+		p.lastStepIndex = 6;
+		expect(describeActiveStep(p, 45_000)).toContain("· 2.4k chars ·");
+		const empty = createRunProgress(0);
+		expect(describeActiveStep(empty, 45_000)).not.toContain("chars");
+	});
+});
+
+describe("RunProgressReporter (fake clock)", () => {
+	interface FakeInterval {
+		handler: () => void;
+		ms: number;
+		stopped: boolean;
+	}
+
+	function makeReporter(emit: (line: string) => void, over: Partial<{ throttleMs: number; heartbeatMs: number }> = {}) {
+		let t = 1_000_000;
+		const intervals: FakeInterval[] = [];
+		const reporter = new RunProgressReporter({
+			emit,
+			throttleMs: over.throttleMs ?? 500,
+			heartbeatMs: over.heartbeatMs ?? 10_000,
+			now: () => t,
+			scheduleInterval: (handler, ms) => {
+				const iv: FakeInterval = { handler, ms, stopped: false };
+				intervals.push(iv);
+				return () => {
+					iv.stopped = true;
+				};
+			},
+		});
+		return {
+			reporter,
+			intervals,
+			advance: (ms: number) => {
+				t += ms;
+			},
+			fireHeartbeatChecks: () => {
+				for (const iv of intervals) {
+					if (!iv.stopped) iv.handler();
+				}
+			},
+		};
+	}
+
+	const activeEvent = (index: number) => ({
+		event: "step_update" as const,
+		step_update: step({ step_index: index, tool_name: "edit" }),
+	});
+
+	it("emits the first ACTIVE immediately, then throttles, then emits again", () => {
+		const lines: string[] = [];
+		const { reporter, advance } = makeReporter((l) => lines.push(l));
+		reporter.onEvent(activeEvent(1));
+		expect(lines.length).toBe(1); // first event: always emitted
+
+		advance(200); // within throttle window
+		reporter.onEvent(activeEvent(1));
+		expect(lines.length).toBe(1);
+
+		advance(400); // total 600ms since last send ≥ 500ms throttle
+		reporter.onEvent(activeEvent(1));
+		expect(lines.length).toBe(2);
+		expect(lines[1]).toMatch(/step 2 · edit · running/);
+	});
+
+	it("always emits DONE step summaries", () => {
+		const lines: string[] = [];
+		const { reporter } = makeReporter((l) => lines.push(l));
+		reporter.onEvent({
+			event: "step_update",
+			step_update: step({
+				state: "DONE",
+				step_index: 1,
+				tool_name: "run",
+				tool_info: { name: "run", parameters: { command: "ls" } },
+			}),
+		});
+		expect(lines).toEqual(["[agy] step 1 · run ls"]);
+	});
+
+	it("heartbeat fires after heartbeatMs of silence and honors the throttle", () => {
+		const lines: string[] = [];
+		const { reporter, advance, fireHeartbeatChecks, intervals } = makeReporter((l) => lines.push(l));
+		reporter.startHeartbeat();
+		expect(intervals.length).toBe(1);
+		expect(intervals[0]?.ms).toBe(1000); // poll interval = min(heartbeatMs, 1000)
+
+		// 9s of silence: below the 10s heartbeat threshold → nothing.
+		advance(9_000);
+		fireHeartbeatChecks();
+		expect(lines.length).toBe(0);
+
+		// Past 10s of silence → heartbeat line.
+		advance(1_200);
+		fireHeartbeatChecks();
+		expect(lines.length).toBe(1);
+		expect(lines[0]).toMatch(/\[agy\] ▸ step 1 · working · running/);
+
+		// A fresh event resets the silence clock only when it actually emits:
+		// after 600ms (past the 500ms throttle) the ACTIVE event emits...
+		advance(600);
+		reporter.onEvent(activeEvent(2));
+		expect(lines.length).toBe(2);
+
+		// ...and 9s of silence after it stay quiet (silence measured from last send).
+		advance(9_000);
+		fireHeartbeatChecks();
+		expect(lines.length).toBe(2);
+
+		// Then the heartbeat kicks in again past the 10s threshold.
+		advance(1_200);
+		fireHeartbeatChecks();
+		expect(lines.length).toBe(3);
+	});
+
+	it("stopHeartbeat detaches the interval; double start is a no-op", () => {
+		const { reporter, intervals } = makeReporter(() => {});
+		reporter.startHeartbeat();
+		reporter.startHeartbeat();
+		expect(intervals.length).toBe(1);
+		reporter.stopHeartbeat();
+		expect(intervals[0]?.stopped).toBe(true);
+	});
+
+	it("snapshot mirrors the folded progress", () => {
+		const { reporter } = makeReporter(() => {});
+		reporter.onEvent({
+			event: "step_update",
+			step_update: step({
+				state: "DONE",
+				step_index: 1,
+				usage: { input_tokens: 100, output_tokens: 10, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 110 },
+			}),
+		});
+		expect(reporter.snapshot()).toEqual({ stepsDone: 1, tokensIn: 100, tokensOut: 10 });
 	});
 });

@@ -58,7 +58,7 @@ describe("resolveConfig", () => {
 		expect(cfg).toEqual({
 			defaults: { model: "gemini-3.7-flash-high", effort: "medium", mode: "plan", timeoutMinutes: 20, agent: "coder" },
 			security: { allowSkipPermissions: true, maxTimeoutMinutes: 60, maxPromptChars: 5000 },
-			streaming: { stepThrottleMs: 250, showToolOutput: false },
+			streaming: { stepThrottleMs: 250, showToolOutput: false, heartbeatMs: 10_000 },
 			parallelism: { sameCwd: "fail" },
 		});
 	});
@@ -66,7 +66,11 @@ describe("resolveConfig", () => {
 	it("fills missing sections with built-in defaults", () => {
 		const cfg = resolveConfig({});
 		expect(cfg.security).toEqual(BUILTIN_SECURITY);
-		expect(cfg.streaming).toEqual({ stepThrottleMs: DEFAULT_STEP_THROTTLE_MS, showToolOutput: true });
+		expect(cfg.streaming).toEqual({
+			stepThrottleMs: DEFAULT_STEP_THROTTLE_MS,
+			showToolOutput: true,
+			heartbeatMs: 10_000,
+		});
 		expect(cfg.defaults).toEqual({});
 	});
 });

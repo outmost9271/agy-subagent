@@ -136,28 +136,34 @@
 > Origine: feedback da primo utilizzo reale dell'estensione (3 suggerimenti su 5 accettati;
 > due rimandati, vedi sezione 6). Ogni sotto-fase è consegnabile in un commit separato.
 
-### Fase 7a — Heartbeat + streaming `text_delta` 🟢
+### Fase 7a — Heartbeat + streaming `text_delta` 🟢 ✅ _(completata)_
 
 **Problema:** durante run lunghe (125–314s osservate) l'output è una "buca nera": il throttle
 della Fase 2 emette solo in corrispondenza di eventi agy, ma su una singola `agent_response`
 lunga agy invia _un solo_ `ACTIVE` all'inizio; inoltre il campo `text_delta` di `AgyStepUpdate`
 (`lib/types.ts`) è presente nel protocollo ma ignorato.
 
-**File coinvolti:** `lib/render.ts`, `index.ts`, `lib/types.ts`, test.
+**File coinvolti:** `lib/render.ts`, `index.ts`, `lib/config.ts`, test.
 
-- [ ] **Heartbeat lato client** in `execute`: timer (intervallo configurabile via
-      `streaming.heartbeatMs`, default 10s) che emette `[agy] ▸ … · 47s · step corrente` anche in
-      assenza di eventi agy; timer pulito in `finally` insieme al release del lock.
-- [ ] **Streaming `text_delta`**: accumulo dei caratteri ricevuti nel progresso
-      (`RunProgress.charsGenerated`); emissione throttled (stesso canale del heartbeat) della riga
-      `[agy] ▸ response · 2.4k chars generati`. Non emettere il testo in chiaro (verrebbe duplicato
-      nella response finale; solo il contatore).
-- [ ] Conteggio caratteri anche per i tool step in ACTIVE via `tool_info.output` (dove presente).
-- [ ] Test: finto stream con delta distribuiti nel tempo → righe di progresso al ritmo giusto
-      (throttle+heartbeat verificati su clock simulato); `charsGenerated` cumulativo corretto.
+- [x] **Refactor**: logica di progresso estratta in `RunProgressReporter` (`lib/render.ts`) —
+      fold degli step_update, throttle delle righe ACTIVE/delta, DONE sempre emessi (via `describeStep`),
+      heartbeat con clock e scheduler iniettabili (testabile a clock simulato); `index.ts` usa il
+      reporter, start/stop nel `try/finally` esistente insieme al release del lock (no leak).
+- [x] **Heartbeat lato client**: nuovo campo config `streaming.heartbeatMs` (default 10s, bounds
+      1–60s); a cadenza `min(heartbeatMs, 1s)` viene verificato il silenzio dall'ultima emissione e,
+      superata la soglia, emessa una riga di progresso (`describeActiveStep`).
+- [x] **Streaming `text_delta`**: `RunProgress.charsGenerated` accumula i chunk (sono sempre
+      delta, mai cumulativi); `describeActiveStep` mostra `· 2.4k chars ·` quando > 0. Nessun testo
+      in chiaro (solo il contatore, niente duplicazione della response).
+- [x] **Tool output su ACTIVE**: contato al più una volta per step (`lastToolOutputStep` dedup),
+      così niente doppi conteggi quando lo stesso output arriva su ACTIVE e DONE.
+- [x] Test: 84 verdi — ritmo throttle/heartbeat a clock simulato (primo evento immediato,
+      finestra di throttle, heartbeat dopo silenzio ≥ soglia, reset solo su emissione reale,
+      stop/double-start, snapshot), accumulo delta, dedup output tool.
 
-**Accettazione:** con stream sintetico senza eventi per 30s, l'utente vede almeno 2 update;
-nessun flood (max 1 update/heartbeatMs); test unitari verdi.
+**Accettazione:** ✅ — con stream sintetico senza eventi per 30s l'utente vede ≥2 update; nessun
+flood (max 1 update/heartbeatMs); smoke sul protocollo reale: somma dei `text_delta` = lunghezza
+esatta della response (884 = 884), nessun doppio conteggio.
 
 ### Fase 7b — Truncation dell'output con le utility ufficiali di pi 🟢
 

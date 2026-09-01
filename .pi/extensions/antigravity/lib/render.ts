@@ -11,7 +11,8 @@
  * `result.usage` at the end of the run.
  */
 
-import type { AgyStepUpdate } from "./types.js";
+import type { AgyEvent, AgyStepUpdate } from "./types.js";
+import { describeStep } from "./utils.js";
 
 /** Min interval between ACTIVE-step progress updates (throttle). */
 export const ACTIVE_THROTTLE_MS = 500;
@@ -30,16 +31,42 @@ export interface RunProgress {
 	activeTool?: string | undefined;
 	tokensIn: number;
 	tokensOut: number;
+	/**
+	 * Chars generated so far: sum of `text_delta` chunks (response streaming)
+	 * plus tool output, counted at most once per step to avoid double counting
+	 * when the same output appears on both ACTIVE and DONE updates.
+	 */
+	charsGenerated: number;
+	/** Internal dedup: step_index whose tool output was already counted. */
+	lastToolOutputStep: number;
 }
 
 export function createRunProgress(startedAt = Date.now()): RunProgress {
-	return { startedAt, lastStepIndex: 0, doneSteps: 0, tokensIn: 0, tokensOut: 0 };
+	return {
+		startedAt,
+		lastStepIndex: 0,
+		doneSteps: 0,
+		tokensIn: 0,
+		tokensOut: 0,
+		charsGenerated: 0,
+		lastToolOutputStep: -1,
+	};
 }
 
 /** Fold a step_update into the running progress (mutates and returns it). */
 export function applyStepUpdate(p: RunProgress, s: AgyStepUpdate): RunProgress {
 	if (s.step_index > p.lastStepIndex) {
 		p.lastStepIndex = s.step_index;
+	}
+	// Response streaming deltas (agent_response steps): always deltas, never cumulative.
+	if (s.text_delta) {
+		p.charsGenerated += s.text_delta.length;
+	}
+	// Tool output: counted at most once per step (may appear on ACTIVE and/or DONE).
+	const output = s.tool_info?.output;
+	if (output && p.lastToolOutputStep !== s.step_index) {
+		p.charsGenerated += output.length;
+		p.lastToolOutputStep = s.step_index;
 	}
 	if (s.state === "DONE") {
 		p.doneSteps += 1;
@@ -90,7 +117,116 @@ export function describeActiveStep(p: RunProgress, now: number): string {
 	const step = p.lastStepIndex + 1;
 	const tool = p.activeTool ?? "working";
 	const elapsed = formatDuration((now - p.startedAt) / 1000);
-	return `[agy] ▸ step ${step} · ${tool} · running… · ${formatTokens(p.tokensIn)} in/${formatTokens(p.tokensOut)} out · ${elapsed}`;
+	const chars = p.charsGenerated > 0 ? ` · ${formatTokens(p.charsGenerated)} chars` : "";
+	return `[agy] ▸ step ${step} · ${tool} · running…${chars} · ${formatTokens(p.tokensIn)} in/${formatTokens(p.tokensOut)} out · ${elapsed}`;
+}
+
+export interface ReporterOptions {
+	/** Sink for progress lines (wired to onUpdate in index.ts). */
+	emit: (line: string) => void;
+	/** Min interval between ACTIVE-step / delta updates. */
+	throttleMs: number;
+	/** Max silence interval: a heartbeat line is emitted when exceeded. */
+	heartbeatMs: number;
+	/** Toggle for the tool-output preview on DONE steps (passed to describeStep). */
+	showToolOutput?: boolean | undefined;
+	/** Injectable clock (epoch ms) for tests; defaults to Date.now. */
+	now?: () => number;
+	/** Injectable interval scheduler for tests; defaults to setInterval/clearInterval. */
+	scheduleInterval?: (handler: () => void, ms: number) => () => void;
+}
+
+/**
+ * Owns the live progress of a run: folds step_updates into RunProgress and
+ * emits throttled progress lines, with a heartbeat that guarantees user
+ * feedback even when agy is silent inside a long single step (e.g. one huge
+ * agent_response with no intermediate events).
+ *
+ * The clock and interval scheduler are injectable so throttle/heartbeat
+ * rhythm is unit-testable with a simulated clock.
+ */
+export class RunProgressReporter {
+	private readonly progress: RunProgress;
+	private readonly emit: (line: string) => void;
+	private readonly throttleMs: number;
+	private readonly heartbeatMs: number;
+	private readonly showToolOutput: boolean;
+	private readonly now: () => number;
+	private readonly scheduleIntervalOverride: ReporterOptions["scheduleInterval"];
+	private lastSentAt: number;
+	private stopInterval: (() => void) | undefined;
+
+	constructor(opts: ReporterOptions) {
+		this.progress = createRunProgress(opts.now?.() ?? Date.now());
+		this.emit = opts.emit;
+		this.throttleMs = opts.throttleMs;
+		this.heartbeatMs = opts.heartbeatMs;
+		this.showToolOutput = opts.showToolOutput ?? true;
+		this.now = opts.now ?? (() => Date.now());
+		this.scheduleIntervalOverride = opts.scheduleInterval;
+		// Start "expired" so the first ACTIVE/delta event emits immediately.
+		this.lastSentAt = this.progress.startedAt - this.throttleMs;
+	}
+
+	/** Feed one NDJSON event; DONE steps always emit, ACTIVE/deltas are throttled. */
+	onEvent(event: AgyEvent): void {
+		if (event.event !== "step_update") {
+			return;
+		}
+		const s = event.step_update;
+		applyStepUpdate(this.progress, s);
+		if (s.state === "DONE") {
+			const line = describeStep(event, { showToolOutput: this.showToolOutput });
+			if (line) {
+				this.send(line);
+			}
+			return;
+		}
+		if (this.now() - this.lastSentAt >= this.throttleMs) {
+			this.send(describeActiveStep(this.progress, this.now()));
+		}
+	}
+
+	/** Start the heartbeat: guarantees a line at most every heartbeatMs of silence. */
+	startHeartbeat(): void {
+		if (this.stopInterval) {
+			return;
+		}
+		const schedule =
+			this.scheduleIntervalOverride ??
+			((handler: () => void, ms: number) => {
+				const t = setInterval(handler, ms);
+				return () => clearInterval(t);
+			});
+		// Poll frequently; emit at most once per heartbeatMs of silence.
+		this.stopInterval = schedule(() => this.checkHeartbeat(), Math.min(this.heartbeatMs, 1000));
+	}
+
+	/** Called by the interval; public so tests can drive it with a fake clock. */
+	checkHeartbeat(): void {
+		if (this.now() - this.lastSentAt >= this.heartbeatMs) {
+			this.send(describeActiveStep(this.progress, this.now()));
+		}
+	}
+
+	stopHeartbeat(): void {
+		this.stopInterval?.();
+		this.stopInterval = undefined;
+	}
+
+	/** Snapshot for tool result details. */
+	snapshot() {
+		return {
+			stepsDone: this.progress.doneSteps,
+			tokensIn: this.progress.tokensIn,
+			tokensOut: this.progress.tokensOut,
+		};
+	}
+
+	private send(line: string): void {
+		this.lastSentAt = this.now();
+		this.emit(line);
+	}
 }
 
 export interface RunHeaderArgs {

@@ -31,16 +31,9 @@ import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
 import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import { CwdLock } from "./lib/parallelism.js";
-import {
-	applyStepUpdate,
-	createRunProgress,
-	describeActiveStep,
-	formatRunHeader,
-	formatRunSummary,
-	truncateOneline,
-} from "./lib/render.js";
+import { formatRunHeader, formatRunSummary, RunProgressReporter, truncateOneline } from "./lib/render.js";
 import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
-import { describeStep, resolveCwd, toPiUsage } from "./lib/utils.js";
+import { resolveCwd, toPiUsage } from "./lib/utils.js";
 import {
 	formatConversationList,
 	latestForCwd,
@@ -211,13 +204,18 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			// workspace): fail fast (default) or queue, per project config.
 			const releaseLock = await cwdLock.acquire(cwd, cfg.parallelism.sameCwd, signal);
 
-			// Live progress: DONE steps are always surfaced; ACTIVE steps are
-			// throttled to avoid flooding the TUI on long-running steps.
-			const progress = createRunProgress();
-			let lastActiveSentAt = 0;
-			const emit = (text: string) => {
-				onUpdate?.({ content: [{ type: "text", text }], details: {} });
-			};
+			// Live progress: DONE steps always emit, ACTIVE/delta steps are throttled,
+			// and a heartbeat guarantees feedback even when agy is silent inside a
+			// long single step (e.g. one huge agent_response).
+			const reporter = new RunProgressReporter({
+				emit: (text) => {
+					onUpdate?.({ content: [{ type: "text", text }], details: {} });
+				},
+				throttleMs: cfg.streaming.stepThrottleMs,
+				heartbeatMs: cfg.streaming.heartbeatMs,
+				showToolOutput: cfg.streaming.showToolOutput,
+			});
+			reporter.startHeartbeat();
 
 			let outcome: Awaited<ReturnType<typeof runAgyStream>>;
 			try {
@@ -227,25 +225,11 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 					timeoutMs: timeoutMin * 60_000 + 15_000,
 					signal,
 					onEvent: (event) => {
-						if (event.event !== "step_update") {
-							return;
-						}
-						applyStepUpdate(progress, event.step_update);
-						if (event.step_update.state === "DONE") {
-							const line = describeStep(event, { showToolOutput: cfg.streaming.showToolOutput });
-							if (line) {
-								emit(line);
-							}
-							return;
-						}
-						const now = Date.now();
-						if (now - lastActiveSentAt >= cfg.streaming.stepThrottleMs) {
-							lastActiveSentAt = now;
-							emit(describeActiveStep(progress, now));
-						}
+						reporter.onEvent(event);
 					},
 				});
 			} finally {
+				reporter.stopHeartbeat();
 				releaseLock();
 			}
 
@@ -299,11 +283,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				cwd,
 				durationSeconds: result.duration_seconds,
 				numTurns: result.num_turns,
-				progress: {
-					stepsDone: progress.doneSteps,
-					tokensIn: progress.tokensIn,
-					tokensOut: progress.tokensOut,
-				},
+				progress: reporter.snapshot(),
 				softDeniedNotices: softDenied,
 				stderrTail: outcome.stderrTail.slice(-10),
 				resolvedModel: outcome.init?.model ?? params.model ?? "(default)",

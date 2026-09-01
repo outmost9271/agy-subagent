@@ -21,6 +21,7 @@ export const DEFAULT_TIMEOUT_MIN = 10;
 export const HARD_MAX_TIMEOUT_MIN = 120;
 export const DEFAULT_MAX_PROMPT_CHARS = 100_000;
 export const DEFAULT_STEP_THROTTLE_MS = 500;
+export const DEFAULT_HEARTBEAT_MS = 10_000;
 
 const Effort = Type.Union([Type.Literal("low"), Type.Literal("medium"), Type.Literal("high")]);
 const Mode = Type.Union([Type.Literal("accept-edits"), Type.Literal("plan")]);
@@ -48,6 +49,7 @@ export const AntigravityConfigSchema = Type.Object({
 		Type.Object({
 			stepThrottleMs: Type.Optional(Type.Integer({ minimum: 100, maximum: 10_000 })),
 			showToolOutput: Type.Optional(Type.Boolean()),
+			heartbeatMs: Type.Optional(Type.Integer({ minimum: 1_000, maximum: 60_000 })),
 		}),
 	),
 	parallelism: Type.Optional(
@@ -76,6 +78,7 @@ export interface ResolvedConfig {
 	streaming: {
 		stepThrottleMs: number;
 		showToolOutput: boolean;
+		heartbeatMs: number;
 	};
 	parallelism: {
 		sameCwd: SameCwdStrategy;
@@ -92,6 +95,7 @@ export const BUILTIN_CONFIG: ResolvedConfig = {
 	streaming: {
 		stepThrottleMs: DEFAULT_STEP_THROTTLE_MS,
 		showToolOutput: true,
+		heartbeatMs: DEFAULT_HEARTBEAT_MS,
 	},
 	parallelism: {
 		sameCwd: "fail",
@@ -121,6 +125,7 @@ export function resolveConfig(file: AntigravityConfigFile | undefined): Resolved
 		streaming: {
 			stepThrottleMs: st.stepThrottleMs ?? BUILTIN_CONFIG.streaming.stepThrottleMs,
 			showToolOutput: st.showToolOutput ?? BUILTIN_CONFIG.streaming.showToolOutput,
+			heartbeatMs: st.heartbeatMs ?? BUILTIN_CONFIG.streaming.heartbeatMs,
 		},
 		parallelism: {
 			sameCwd: par.sameCwd ?? BUILTIN_CONFIG.parallelism.sameCwd,
