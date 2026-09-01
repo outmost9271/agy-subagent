@@ -1,7 +1,7 @@
 # Piano di miglioramento — Estensione pi "antigravity"
 
-> **STATO: ✅ COMPLETATO** — tutte le 6 fasi sono state eseguite (v0.2.0, tag `v0.2.0`).
-> L'unico elemento opzionale rimandato è la modalità worktree della Fase 5 (su richiesta esplicita).
+> **STATO:** v0.2.0 ✅ completato (Fasi 0–6, tag `v0.2.0`). Fase 7 (v0.3.0) definita, da eseguire.
+> Rimandati a versioni future: worktree isolation (F5), warning model/effort e comando /agy-stop (feedback post-release).
 
 > Estensione project-local in `.pi/extensions/antigravity/` che registra l'Antigravity CLI
 > di Google (`agy`) come sub-agente esterno di pi (tool `agy_run`, `agy_models`, `agy_agents`).
@@ -129,22 +129,122 @@
 
 **Accettazione:** ✅ completata — piano interamente eseguito.
 
+---
+
+## Fase 7 (v0.3.0) — Feedback continuo, output contenuto, evidenza delle modifiche
+
+> Origine: feedback da primo utilizzo reale dell'estensione (3 suggerimenti su 5 accettati;
+> due rimandati, vedi sezione 6). Ogni sotto-fase è consegnabile in un commit separato.
+
+### Fase 7a — Heartbeat + streaming `text_delta` 🟢
+
+**Problema:** durante run lunghe (125–314s osservate) l'output è una "buca nera": il throttle
+della Fase 2 emette solo in corrispondenza di eventi agy, ma su una singola `agent_response`
+lunga agy invia _un solo_ `ACTIVE` all'inizio; inoltre il campo `text_delta` di `AgyStepUpdate`
+(`lib/types.ts`) è presente nel protocollo ma ignorato.
+
+**File coinvolti:** `lib/render.ts`, `index.ts`, `lib/types.ts`, test.
+
+- [ ] **Heartbeat lato client** in `execute`: timer (intervallo configurabile via
+      `streaming.heartbeatMs`, default 10s) che emette `[agy] ▸ … · 47s · step corrente` anche in
+      assenza di eventi agy; timer pulito in `finally` insieme al release del lock.
+- [ ] **Streaming `text_delta`**: accumulo dei caratteri ricevuti nel progresso
+      (`RunProgress.charsGenerated`); emissione throttled (stesso canale del heartbeat) della riga
+      `[agy] ▸ response · 2.4k chars generati`. Non emettere il testo in chiaro (verrebbe duplicato
+      nella response finale; solo il contatore).
+- [ ] Conteggio caratteri anche per i tool step in ACTIVE via `tool_info.output` (dove presente).
+- [ ] Test: finto stream con delta distribuiti nel tempo → righe di progresso al ritmo giusto
+      (throttle+heartbeat verificati su clock simulato); `charsGenerated` cumulativo corretto.
+
+**Accettazione:** con stream sintetico senza eventi per 30s, l'utente vede almeno 2 update;
+nessun flood (max 1 update/heartbeatMs); test unitari verdi.
+
+### Fase 7b — Truncation dell'output con le utility ufficiali di pi 🟢
+
+**Problema:** report QA osservato ~centinaia di KB di response: consuma context del modello.
+pi **richiede** la truncation per i tool (`docs/extensions.md → Output Truncation`) e fornisce
+utility pronte: `truncateTail`, `writeTempFile`, `formatSize`, `DEFAULT_MAX_BYTES/LINES`.
+
+**File coinvolti:** `index.ts`, `lib/config.ts` (nuovo `limits`), test.
+
+- [ ] Parametro tool `outputMode`: `"full" | "tail"` (default `"full"`) — `"tail"` conserva la
+      coda della response (dove finiscono conclusioni/esiti QA).
+- [ ] Soglie configurabili via `antigravity.json` → `limits.maxOutputBytes` (default 50KB) e
+      `limits.maxOutputLines` (default 2000), allineate ai default di pi.
+- [ ] Comportamento: se la response supera le soglie → `truncateTail` + `writeTempFile` del testo
+      integrale + riga `[agy] output truncated: … Full output saved to: <path>]`; in `details` si
+      salvano `responseTruncated: boolean` e `fullOutputPath` (il rendering della Fase 2 già mostra
+      preview compatta, quindi la TUI non cambia).
+- [ ] `structured_output` non troncato (payload già strutturato e compatto).
+- [ ] Documentare nel `description` del tool il comportamento di default.
+- [ ] Test: response sopra soglia → tail + path presente; sotto soglia → invariata; config override
+      delle soglie; `outputMode: "full"` bypassa sempre la truncation.
+
+**Accettazione:** response da 200KB sintetica → content ≤ soglia, full output su file, path
+comunicato al modello; test verdi.
+
+### Fase 7c — Diffstat del workspace nel risultato 🟢
+
+**Problema:** dopo una run non è evidente _cosa_ abbia modificato agy; oggi l'utente verifica
+a mano con comandi bash. Aggiungere un diffstat automatico dà "fiducia ma verifica" senza passi extra.
+
+**File coinvolti:** nuovo `lib/workspace.ts`, `index.ts`, test.
+
+- [ ] Dopo il DONE (dentro il lock, prima del release): eseguire in `cwd` con `child_process`:
+      `git status --porcelain` e `git diff --stat HEAD` (con `--no-optional-locks` per non toccare
+      l'indice dell'utente); solo lettura.
+- [ ] Output normalizzato in `details.workspaceChanges`: `{ changed: number, insertions: number,
+deletions: number, summary: string }` + riga testuale `[agy] workspace: 3 file(s) changed,
++42 −7 (M src/a.ts, A src/b.ts, …)` (lista troncata a ~5 file + conteggio).
+- [ ] **Fallback silenzioso** se `cwd` non è un repo git, git assente, o errore: nessuna riga,
+      `workspaceChanges` assente (niente rumore nei progetti non-git).
+- [ ] In `details` anche `gitRepo: boolean` per distinguere "nessuna modifica" da "non-git".
+- [ ] Test: repo temporaneo reale con commit iniziale + file creati/modificati → diffstat atteso;
+      directory non-git → nessun errore e nessun campo.
+
+**Accettazione:** smoke su progetto di prova reale: dopo una run che tocca file, il risultato
+mostra il diffstat; su cartella non-git nessun errore.
+
+**Nota release 7:** aggiornare `CHANGELOG.md` (0.3.0), README (nuovi parametri `outputMode`,
+`limits.*`, `streaming.heartbeatMs`, sezione diffstat), tag `v0.3.0`.
+
 ## 4. Ordine e dipendenze
 
 ```
-Fase 0 ──► Fase 1 ──► Fase 2 ──► Fase 6
-                └──► Fase 3 ──┘
-                 └─► Fase 4 ──► Fase 5 ──┘
+Fase 0 ──► Fase 1 ──► Fase 2 ──► Fase 6 ──► Fase 7
+                └──► Fase 3 ──┘             │
+                 └─► Fase 4 ──► Fase 5 ──┘  └─ 7a → 7b → 7c (commit separati)
 ```
 
 - Fasi 2 e 3 possono procedere in parallelo dopo la Fase 1 (file quasi disgiunti).
 - Fase 4 precede la 5 (la lock-policy vive in `antigravity.json`).
+- Fase 7 richiede v0.2.0; le sotto-fasi 7a/7b/7c sono indipendenti tra loro ma conviene
+  l'ordine indicato (7a e 7b toccano entrambe il circuito di output; 7c è trasversale).
 
 ## 5. Rischi e mitigazioni
 
-| Rischio                                            | Mitigazione                                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Protocollo NDJSON di `agy` cambia tra versioni CLI | Tipi tolleranti (`status: string` + narrowing), smoke test in Fase 6, caveat in README (come già fatto per 1.1.22) |
-| API di rendering TUI di pi in evoluzione           | Incapsulare il rendering in `lib/render.ts`; fallback al rendering di default se l'API cambia                      |
-| Flood di update blocca la TUI su run lunghi        | Throttle hard lato estensione + test con stream sintetico                                                          |
-| Path assoluti in tsconfig su altre macchine        | Fase 0 rende la risoluzione tipi relativa/configurabile prima di qualsiasi altro lavoro                            |
+| Rischio                                                                | Mitigazione                                                                                                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Protocollo NDJSON di `agy` cambia tra versioni CLI                     | Tipi tolleranti (`status: string` + narrowing), smoke test in Fase 6, caveat in README (come già fatto per 1.1.22)                   |
+| API di rendering TUI di pi in evoluzione                               | Incapsulare il rendering in `lib/render.ts`; fallback al rendering di default se l'API cambia                                        |
+| Flood di update blocca la TUI su run lunghi                            | Throttle hard lato estensione + test con stream sintetico                                                                            |
+| Path assoluti in tsconfig su altre macchine                            | Fase 0 rende la risoluzione tipi relativa/configurabile prima di qualsiasi altro lavoro                                              |
+| `text_delta` non emesso (o formato diverso) in alcune versioni CLI     | Fase 7a: streaming dei delta additivo e tollerante — assenza di delta = comportamento v0.2.0 (heartbeat resta il fallback garantito) |
+| Truncation nasconde informazioni utili al modello (workflow di delega) | Fase 7b: default `outputMode: "full"`; truncation solo sopra soglie (50KB/2000 righe) con path del testo integrale sempre comunicato |
+| Diffstat su workspace non-git o con lock git attivi                    | Fase 7c: fallback silenzioso + `git --no-optional-locks`; mai errori al chiamante                                                    |
+| Timer heartbeat con leak dopo errori/abort                             | Fase 7a: clear del timer nello stesso `finally` del release del lock (già esistente)                                                 |
+
+## 6. Rimandi a versioni future (feedback post-v0.2.0 non in Fase 7)
+
+- **Warning model slug vs effort** (suggerimento 4): la precedenza effettiva di `--effort` su
+  modelli con suffisso `-low/-medium/-high` è nota solo alla CLI; richiederebbe uno smoke empirico
+  dedicato (stesso prompt, 4 combinazioni, confronto `usage.thinking_tokens`). Da inserire in una
+  futura v0.4.0 insieme alla documentazione della precedenza osservata.
+- **Comando utente `/agy-stop`** (suggerimento 1): interruzione di un run attivo senza abortire il
+  turno. Richiede un registry dei processi attivi (key per toolCallId/cwd) + `pi.registerCommand`;
+  utile soprattutto in combinazione con una futura modalità async (fuori scope v0.3.0).
+  **Nel frattempo: Ctrl+C in pi killa immediatamente l'albero processi agy (già implementato).**
+- **Modalità async con notifica a completamento** (suggerimento 2, parte B): `agy_run_async` +
+  iniezione del risultato via `sendUserMessage(deliverAs: "nextTurn")`. Progetto dedicato,
+  dipendente da decisioni di design su pi-subagents.
+- **Worktree isolation** (Fase 5, opzionale): worktree git temporanei per run isolati + diff al termine.
