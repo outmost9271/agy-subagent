@@ -32,6 +32,7 @@ import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePro
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import { CwdLock } from "./lib/parallelism.js";
 import { shapeResponse, type OutputMode } from "./lib/output.js";
+import { formatWorkspaceNotice, snapshotWorkspace, type WorkspaceSnapshot } from "./lib/workspace.js";
 import { formatRunHeader, formatRunSummary, RunProgressReporter, truncateOneline } from "./lib/render.js";
 import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
 import { resolveCwd, toPiUsage } from "./lib/utils.js";
@@ -225,6 +226,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			reporter.startHeartbeat();
 
 			let outcome: Awaited<ReturnType<typeof runAgyStream>>;
+			let workspace: WorkspaceSnapshot | undefined;
 			try {
 				outcome = await runAgyStream({
 					args,
@@ -235,6 +237,11 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 						reporter.onEvent(event);
 					},
 				});
+				// Diffstat while still holding the per-cwd lock (read-only git;
+				// silent fallback when cwd is not a git work tree).
+				if (outcome.result) {
+					workspace = await snapshotWorkspace(cwd);
+				}
 			} finally {
 				reporter.stopHeartbeat();
 				releaseLock();
@@ -288,6 +295,10 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			if (resumedFrom) {
 				text += `\n[agy] resumed conversation ${resumedFrom.conversationId} (${resumedFrom.numTurns} prior turn(s) in this session)`;
 			}
+			const wsNotice = workspace ? formatWorkspaceNotice(workspace) : undefined;
+			if (wsNotice) {
+				text += `\n${wsNotice}`;
+			}
 			if (softDenied.length) {
 				text += `\n[agy] permission notices (actions soft-denied, grant via agy permissions or skipPermissions):\n${softDenied.join("\n")}`;
 			}
@@ -310,6 +321,8 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				...(resumedFrom !== undefined ? { resumedFrom } : {}),
 				...(shaped.truncated ? { responseTruncated: true } : {}),
 				...(shaped.fullOutputPath !== undefined ? { fullOutputPath: shaped.fullOutputPath } : {}),
+				gitRepo: workspace?.gitRepo ?? false,
+				...(workspace?.changes !== undefined ? { workspaceChanges: workspace.changes } : {}),
 			};
 
 			// Extend the conversation memory (session_start rebuilds it from these
@@ -376,6 +389,27 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				tokensOut: d.progress.tokensOut,
 			})}`;
 			const lines: string[] = [theme.fg(ok ? "success" : "error", head)];
+
+			// Workspace diffstat (when cwd is a git repo and files changed).
+			const ws = d.workspaceChanges;
+			if (ws && ws.changed > 0) {
+				let wsLine = theme.fg(
+					"accent",
+					`↯ workspace: ${ws.changed} file(s) changed, +${ws.insertions} -${ws.deletions}`,
+				);
+				if (!expanded && ws.files.length) {
+					wsLine += theme.fg("dim", ` (${truncateOneline(ws.files.join(", "), 80)})`);
+				}
+				lines.push(wsLine);
+				if (expanded) {
+					for (const f of ws.files.slice(0, 10)) {
+						lines.push(theme.fg("dim", `  ${f}`));
+					}
+					if (ws.files.length > 10) {
+						lines.push(theme.fg("dim", `  … +${ws.files.length - 10} more`));
+					}
+				}
+			}
 
 			const response = d.response;
 			if (response) {

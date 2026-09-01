@@ -50,6 +50,9 @@ Comportamento:
   risultato con stato ✓/✗, turni, durata, token, `conversationId`, response (completa in vista
   espansa, preview in vista compatta), notice di permessi e stderr tail in vista espansa.
 - Abort (Ctrl+C in pi) killa l'intero albero processi `agy` (su Windows via `taskkill /T /F`).
+- **Diffstat del workspace**: a run completata (se `cwd` è un repo git) il risultato include
+  `[agy] workspace: N file(s) changed, +I -D (files…)` con i dettagli in `details.workspaceChanges`
+  (solo lettura, `git --no-optional-locks`; fallback silenzioso su non-git).
 - L'`usage` token di agy è riportato a pi (`Usage`), quindi compare nei totali di `/session`.
 - Dettagli persistiti: `conversationId`, `status`, `cwd`, durata, numero turni, snapshot di progresso,
   notice di permessi soft-denied, flag `responseTruncated`/`fullOutputPath`.

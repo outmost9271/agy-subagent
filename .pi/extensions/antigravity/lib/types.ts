@@ -4,6 +4,8 @@
  * Reference: https://antigravity.google/docs/cli/headless/
  */
 
+import type { WorkspaceChanges } from "./workspace.js";
+
 export interface AgyUsage {
 	input_tokens: number;
 	output_tokens: number;
@@ -104,6 +106,10 @@ export interface AgyRunDetails {
 	agent?: string;
 	structuredOutput?: unknown;
 	resumedFrom?: ResumedConversation;
+	/** True when cwd is inside a git work tree. */
+	gitRepo: boolean;
+	/** Present when the git diffstat succeeded (Fase 7c). */
+	workspaceChanges?: WorkspaceChanges;
 	/** True when the model-facing response was tail-truncated (full text on disk). */
 	responseTruncated?: boolean;
 	/** Path of the file with the full response (set when truncated). */

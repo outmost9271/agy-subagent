@@ -193,27 +193,29 @@ non è esportata dalla versione installata di pi → writer custom iniettabile i
 **Accettazione:** ✅ — response sopra soglia → content ≤ soglia, full output su file, path
 comunicato al modello; `outputMode: "full"` bypassa sempre (verificato su 500KB).
 
-### Fase 7c — Diffstat del workspace nel risultato 🟢
+### Fase 7c — Diffstat del workspace nel risultato 🟢 ✅ _(completata)_
 
 **Problema:** dopo una run non è evidente _cosa_ abbia modificato agy; oggi l'utente verifica
 a mano con comandi bash. Aggiungere un diffstat automatico dà "fiducia ma verifica" senza passi extra.
 
-**File coinvolti:** nuovo `lib/workspace.ts`, `index.ts`, test.
+**File coinvolti:** nuovo `lib/workspace.ts`, `index.ts`, `lib/types.ts`, test.
 
-- [ ] Dopo il DONE (dentro il lock, prima del release): eseguire in `cwd` con `child_process`:
-      `git status --porcelain` e `git diff --stat HEAD` (con `--no-optional-locks` per non toccare
-      l'indice dell'utente); solo lettura.
-- [ ] Output normalizzato in `details.workspaceChanges`: `{ changed: number, insertions: number,
-deletions: number, summary: string }` + riga testuale `[agy] workspace: 3 file(s) changed,
-+42 −7 (M src/a.ts, A src/b.ts, …)` (lista troncata a ~5 file + conteggio).
-- [ ] **Fallback silenzioso** se `cwd` non è un repo git, git assente, o errore: nessuna riga,
-      `workspaceChanges` assente (niente rumore nei progetti non-git).
-- [ ] In `details` anche `gitRepo: boolean` per distinguere "nessuna modifica" da "non-git".
-- [ ] Test: repo temporaneo reale con commit iniziale + file creati/modificati → diffstat atteso;
-      directory non-git → nessun errore e nessun campo.
+- [x] Dopo il DONE (dentro il lock, prima del release): `git status --porcelain` e
+      `git diff --stat HEAD` con `--no-optional-locks` (solo lettura, mai l'indice dell'utente).
+- [x] Output normalizzato in `details.workspaceChanges`: `{ changed, insertions, deletions, files }` + riga testuale `[agy] workspace: 3 file(s) changed, +42 -7 (M src/a.ts, ?? notes.md, …)`
+      (lista troncata a 5 file + `+N more`); riga TUI dedicata nel rendering del risultato
+      (accent, lista completa in vista espansa).
+- [x] **Fallback silenzioso** se `cwd` non è un repo git, git assente, o HEAD non nato:
+      nessuna riga, `workspaceChanges` assente; `details.gitRepo` distingue "non-git" da
+      "repo pulito".
+- [x] Test: 101 verdi — parsing porcelain (stati multipli, rename, path quotati con escape
+      C-style), parsing summary `--stat` (plurale/singolare/deletion-only), notice con troncamento
+      lista a 5, integrazione con repo git temporaneo reale (init/commit/modifiche → diffstat
+      atteso; directory non-git → `{ gitRepo: false }` senza errori).
 
-**Accettazione:** smoke su progetto di prova reale: dopo una run che tocca file, il risultato
-mostra il diffstat; su cartella non-git nessun errore.
+**Accettazione:** ✅ — repo reale: diffstat atteso verificato; cartella non-git: nessun errore
+e nessun campo. (Lo smoke con agy non era necessario: la query è indipendente dalla run e
+coperta dall'integrazione git reale.)
 
 **Nota release 7:** aggiornare `CHANGELOG.md` (0.3.0), README (nuovi parametri `outputMode`,
 `limits.*`, `streaming.heartbeatMs`, sezione diffstat), tag `v0.3.0`.

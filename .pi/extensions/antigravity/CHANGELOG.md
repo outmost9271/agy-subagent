@@ -3,6 +3,26 @@
 Tutte le modifiche notevoli dell'estensione `antigravity` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.3.0] — Fase 7: feedback dal primo utilizzo
+
+### Added
+
+- **Heartbeat live** (Fase 7a): riga di progresso garantita ogni `streaming.heartbeatMs`
+  (default 10s) anche quando agy è silenzioso dentro uno step lungo — niente più "buca nera"
+  su run di minuti.
+- **Streaming `text_delta`** (Fase 7a): contatore caratteri generati nel progresso live
+  (`RunProgress.charsGenerated`); refactor in `RunProgressReporter` testabile a clock simulato.
+- **Diffstat del workspace** (Fase 7c): a run completata, `[agy] workspace: N file(s) changed,
++I -D (files…)` + `details.workspaceChanges` (solo lettura, fallback silenzioso su non-git).
+
+### Changed
+
+- **Output policy** (Fase 7b): nuovo parametro `outputMode` (`"full"` default verbatim,
+  `"tail"` tronca sopra soglie); nuovo config `limits.maxOutputBytes`/`maxOutputLines`
+  (default 50 KiB / 2000 righe, allineati a pi); testo integrale salvato su file in
+  `%TEMP%\antigravity-runs\` con path nel risultato (`details.fullOutputPath`);
+  `structured_output` mai troncato.
+
 ## [0.2.0] — Fasi 0–5 del piano di miglioramento
 
 ### Added
