@@ -4,8 +4,8 @@ import {
 	formatDoctorReport,
 	parseSettings,
 	runDoctor,
-} from "../.pi/extensions/antigravity/lib/doctor.js";
-import { isSuccessfulStatus } from "../.pi/extensions/antigravity/lib/types.js";
+} from "../.pi/extensions/agy-subagent/lib/doctor.js";
+import { isSuccessfulStatus } from "../.pi/extensions/agy-subagent/lib/types.js";
 
 describe("parseSettings", () => {
 	it("extracts modelProvider and permissions.allow count", () => {

@@ -3,7 +3,7 @@
 > **STATO:** v0.2.0 ✅ completato (Fasi 0–6, tag `v0.2.0`). Fase 7 (v0.3.0) definita, da eseguire.
 > Rimandati a versioni future: worktree isolation (F5), warning model/effort e comando /agy-stop (feedback post-release).
 
-> Estensione project-local in `.pi/extensions/antigravity/` che registra l'Antigravity CLI
+> Estensione project-local in `.pi/extensions/agy-subagent/` che registra l'Antigravity CLI
 > di Google (`agy`) come sub-agente esterno di pi (tool `agy_run`, `agy_models`, `agy_agents`).
 
 ## 1. Stato attuale (analisi)

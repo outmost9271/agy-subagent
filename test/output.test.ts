@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFile, rm } from "node:fs/promises";
-import { createTempWriter, shapeResponse, type OutputLimits } from "../.pi/extensions/antigravity/lib/output.js";
+import { createTempWriter, shapeResponse, type OutputLimits } from "../.pi/extensions/agy-subagent/lib/output.js";
 
 const LIMITS: OutputLimits = { maxBytes: 50_000, maxLines: 2000 };
 

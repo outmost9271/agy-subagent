@@ -10,9 +10,9 @@ import {
 	formatTokens,
 	RunProgressReporter,
 	truncateOneline,
-} from "../.pi/extensions/antigravity/lib/render.js";
-import { describeStep } from "../.pi/extensions/antigravity/lib/utils.js";
-import type { AgyStepUpdate } from "../.pi/extensions/antigravity/lib/types.js";
+} from "../.pi/extensions/agy-subagent/lib/render.js";
+import { describeStep } from "../.pi/extensions/agy-subagent/lib/utils.js";
+import type { AgyStepUpdate } from "../.pi/extensions/agy-subagent/lib/types.js";
 
 function step(partial: Partial<AgyStepUpdate>): AgyStepUpdate {
 	return { conversation_id: "c", step_index: 1, state: "ACTIVE", step_type: "tool", ...partial };

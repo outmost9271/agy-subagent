@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolve } from "node:path";
-import { describeStep, resolveCwd, toPiUsage } from "../.pi/extensions/antigravity/lib/utils.js";
-import type { AgyEvent } from "../.pi/extensions/antigravity/lib/types.js";
+import { describeStep, resolveCwd, toPiUsage } from "../.pi/extensions/agy-subagent/lib/utils.js";
+import type { AgyEvent } from "../.pi/extensions/agy-subagent/lib/types.js";
 
 const SESSION_CWD = "F:/repo";
 

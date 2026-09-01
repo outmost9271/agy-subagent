@@ -12,5 +12,5 @@
 		"exactOptionalPropertyTypes": true,
 		"types": ["node"]
 	},
-	"include": [".pi/extensions/antigravity/**/*.ts", "test/**/*.ts"]
+	"include": [".pi/extensions/agy-subagent/**/*.ts", "test/**/*.ts"]
 }

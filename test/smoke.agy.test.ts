@@ -12,10 +12,10 @@
 
 import { describe, expect, it } from "vitest";
 import { readFile, rm } from "node:fs/promises";
-import { runDoctor } from "../.pi/extensions/antigravity/lib/doctor.js";
-import { runAgyStream } from "../.pi/extensions/antigravity/lib/process.js";
-import { shapeResponse } from "../.pi/extensions/antigravity/lib/output.js";
-import { isSuccessfulStatus } from "../.pi/extensions/antigravity/lib/types.js";
+import { runDoctor } from "../.pi/extensions/agy-subagent/lib/doctor.js";
+import { runAgyStream } from "../.pi/extensions/agy-subagent/lib/process.js";
+import { shapeResponse } from "../.pi/extensions/agy-subagent/lib/output.js";
+import { isSuccessfulStatus } from "../.pi/extensions/agy-subagent/lib/types.js";
 
 const enabled = process.env.AGY_SMOKE === "1";
 const d = enabled ? describe : describe.skip;

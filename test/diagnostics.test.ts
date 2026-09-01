@@ -5,7 +5,7 @@ import {
 	formatBinaryNotFound,
 	validateJsonSchema,
 	validatePrompt,
-} from "../.pi/extensions/antigravity/lib/diagnostics.js";
+} from "../.pi/extensions/agy-subagent/lib/diagnostics.js";
 
 describe("validatePrompt", () => {
 	it("accepts a normal prompt", () => {

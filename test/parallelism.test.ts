@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CwdLock } from "../.pi/extensions/antigravity/lib/parallelism.js";
+import { CwdLock } from "../.pi/extensions/agy-subagent/lib/parallelism.js";
 
 describe("CwdLock", () => {
 	it("grants and releases a free lock", async () => {

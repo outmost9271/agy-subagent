@@ -12,7 +12,7 @@ import {
 	resolveConfig,
 	resolveRunOptions,
 	skipPermissionsBlocked,
-} from "../.pi/extensions/antigravity/lib/config.js";
+} from "../.pi/extensions/agy-subagent/lib/config.js";
 
 const FULL_CONFIG = {
 	defaults: {

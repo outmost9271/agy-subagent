@@ -1,10 +1,24 @@
-# Antigravity CLI Extension (project-local)
+# pi-agy-subagent
+
+> **pi-agy-subagent** — delega task di coding alla Google Antigravity CLI (`agy`) come
+> sub-agent esterno di [pi](https://pi.dev). Progetto indipendente, non affiliato a Google.
+
+[![npm](https://img.shields.io/npm/v/pi-agy-subagent)](https://www.npmjs.com/package/pi-agy-subagent)
 
 Estensione **project-local** per pi che registra l'Antigravity CLI di Google (`agy`) come sub-agente esterno.
 
-## Caricamento
+## Installazione
 
-pi carica automaticamente `.pi/extensions/antigravity/index.ts` **solo dopo che il progetto è stato trusted**
+Come pacchetto pi (da npm o direttamente da GitHub):
+
+```bash
+pi install npm:pi-agy-subagent
+# oppure
+pi install github:AChiabodo/pi-agy-subagent
+```
+
+Come estensione project-local (questo repository): pi carica automaticamente
+`.pi/extensions/agy-subagent/index.ts` **solo dopo che il progetto è stato trusted**
 (pi chiede conferma all'avvio: rispondere "trust"). Nessun file di settings globale viene letto o modificato:
 l'estensione vive interamente in `.pi/extensions/` di questo repository.
 
@@ -188,7 +202,7 @@ AGY_SMOKE=1 npx vitest run test/smoke.agy.test.ts
 ### Mappa dei moduli
 
 ```text
-.pi/extensions/antigravity/
+.pi/extensions/agy-subagent/
 ├── index.ts            # registrazione tool, wiring esecuzione, renderCall/renderResult
 ├── lib/
 │   ├── process.ts      # spawn agy + parsing NDJSON + kill albero processi

@@ -9,7 +9,7 @@ import {
 	parseDiffStat,
 	parsePorcelainStatus,
 	snapshotWorkspace,
-} from "../.pi/extensions/antigravity/lib/workspace.js";
+} from "../.pi/extensions/agy-subagent/lib/workspace.js";
 
 const execFileAsync = promisify(execFile);
 

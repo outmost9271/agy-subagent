@@ -6,7 +6,7 @@ import {
 	normalizeCwdKey,
 	recordConversation,
 	recordsFromBranch,
-} from "../.pi/extensions/antigravity/lib/conversations.js";
+} from "../.pi/extensions/agy-subagent/lib/conversations.js";
 
 function rec(partial: Partial<ConversationRecord>): ConversationRecord {
 	return {

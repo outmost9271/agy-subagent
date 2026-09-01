@@ -5,6 +5,13 @@ Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento
 
 ## [0.3.0] — Fase 7: feedback dal primo utilizzo
 
+### Packaging
+
+- Rinominato ufficialmente in **pi-agy-subagent**: cartella estensione
+  `.pi/extensions/antigravity/` → `.pi/extensions/agy-subagent/`, manifest `pi` in
+  `package.json` (estensione, keyword per la galleria), peerDependencies su runtime pi,
+  LICENSE MIT, root README (EN) per GitHub/npm.
+
 ### Added
 
 - **Heartbeat live** (Fase 7a): riga di progresso garantita ogni `streaming.heartbeatMs`
