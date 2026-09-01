@@ -1,5 +1,8 @@
 # Piano di miglioramento — Estensione pi "antigravity"
 
+> **STATO: ✅ COMPLETATO** — tutte le 6 fasi sono state eseguite (v0.2.0, tag `v0.2.0`).
+> L'unico elemento opzionale rimandato è la modalità worktree della Fase 5 (su richiesta esplicita).
+
 > Estensione project-local in `.pi/extensions/antigravity/` che registra l'Antigravity CLI
 > di Google (`agy`) come sub-agente esterno di pi (tool `agy_run`, `agy_models`, `agy_agents`).
 
@@ -114,15 +117,17 @@
 
 **Accettazione:** 75 test verdi (acquire/release, fail-vs-wait, accodamento FIFO, abort in attesa, indipendenza tra cwd, collisione case-insensitive).
 
-### Fase 6 — Docs, QA e release 🟢
+### Fase 6 — Docs, QA e release 🟢 ✅ _(completata)_
 
-**File coinvolti:** `README.md`, `CHANGELOG.md`.
+**File coinvolti:** `README.md`, nuovo `CHANGELOG.md`, nuovo `test/smoke.agy.test.ts`.
 
-- [ ] README: sezione Troubleshooting (ENOENT, auth headless/GEMINI_API_KEY, permessi soft-denied, timeout), matrice versioni CLI testate, esempi di `antigravity.json`.
-- [ ] `CHANGELOG.md` con versionamento semantico a partire da `0.2.0`.
-- [ ] Passaggio finale: `typecheck + lint + test` verdi, smoke test manuale end-to-end con `agy` reale (`agy_doctor`, run semplice, run con `continueLast`, run con timeout).
+- [x] README: troubleshooting (Fase 1), esempi config (Fase 4), matrice versioni CLI testate (`agy 1.1.22`), sezione Sviluppo con smoke test e mappa dei moduli.
+- [x] `CHANGELOG.md` semantico: `0.1.0` (stato iniziale) → `0.2.0` (Fasi 0–5, categorie Keep a Changelog).
+- [x] Smoke test end-to-end gated (`AGY_SMOKE=1 npx vitest run test/smoke.agy.test.ts`): `agy_doctor`, run banale, resume conversazione (`--conversation`), timeout-kill. Eseguiti sull'installazione reale: **4/4 verdi**.
+- [x] Nota emersa dallo smoke: il resume può forkare la conversazione (nuovo `conversation_id`) — l'assert dello smoke verifica il richiamo del contesto, non l'id.
+- [x] `typecheck + lint + test` verdi (75 test), smoke 4/4, commit finale con tag `v0.2.0`.
 
-**Accettazione:** smoke test completato e annotato in CHANGELOG.
+**Accettazione:** ✅ completata — piano interamente eseguito.
 
 ## 4. Ordine e dipendenze
 

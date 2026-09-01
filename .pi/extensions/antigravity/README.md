@@ -144,8 +144,11 @@ se non valido si ricade sui default con un **warning una tantum** per path.
 
 ## Note sulla versione CLI
 
-Testato con `agy 1.1.22`. Caveat noti (da riverificare a ogni update): issue upstream su
-headless/permissions (#45, #548).
+| Versione agy | Stato      | Note                                                                                                                                             |
+| ------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.1.22       | ✅ testata | Versione di riferimento; issue upstream su headless/permissions (#45, #548); resume con `--conversation` può forkare la conversazione (nuovo id) |
+
+Riverificare a ogni update della CLI (i caveats variano tra versioni).
 
 ## Sviluppo
 
@@ -153,13 +156,40 @@ Il workspace è configurato per typecheck, lint e test dell'estensione:
 
 ```bash
 npm install        # setup una tantum
-npm run check      # typecheck + lint + test
+npm run check      # typecheck + lint + test (75 test, smoke esclusi)
 npm run test:watch # test in watch mode
 npm run format     # prettier
+
+# Smoke test end-to-end con la CLI reale (spende token, richiede agy autenticato):
+AGY_SMOKE=1 npx vitest run test/smoke.agy.test.ts
 ```
 
 - Typecheck: `tsconfig.json` risolve i tipi di pi/pi-ai/typebox dalle `devDependencies`
   (versioni agganciate a quelle distribuite con `@earendil-works/pi-coding-agent`).
-- Test: vitest su funzioni pure in `lib/utils.ts` (`test/utils.test.ts`).
+- Test unit (vitest): funzioni pure per modulo — `utils` (resolveCwd/describeStep),
+  `diagnostics`, `doctor` (parsing settings), `render` (progresso/formattazione),
+  `conversations` (memoria), `config` (precedenza/cache), `parallelism` (CwdLock).
+- Smoke test gated (`AGY_SMOKE=1`): run E2E reali con la CLI — doctor, run banale, resume
+  conversazione, timeout-kill.
 - Le funzioni con side effect (spawn processi) vivono in `lib/process.ts` e non sono testate
-  in unit: coperte da smoke test manuali con la CLI reale (vedi piano, Fase 6).
+  in unit: coperte dagli smoke test.
+
+### Mappa dei moduli
+
+```text
+.pi/extensions/antigravity/
+├── index.ts            # registrazione tool, wiring esecuzione, renderCall/renderResult
+├── lib/
+│   ├── process.ts      # spawn agy + parsing NDJSON + kill albero processi
+│   ├── types.ts        # tipi protocollo stream-json, AgyRunDetails, AgyStatus
+│   ├── utils.ts        # resolveCwd, describeStep, toPiUsage (pure)
+│   ├── diagnostics.ts  # validazione input + diagnosi errori (pure)
+│   ├── doctor.ts       # diagnostica setup locale (agy_doctor)
+│   ├── render.ts       # progresso live e formattazione (pure)
+│   ├── conversations.ts# memoria conversazioni (pure)
+│   ├── config.ts       # .pi/antigravity.json: schema, load+cache, precedenza (pure)
+│   └── parallelism.ts  # CwdLock per-cwd (mutex con coda)
+└── CHANGELOG.md
+
+test/                  # spec unit per ogni modulo + smoke.agy.test.ts (gated)
+```
