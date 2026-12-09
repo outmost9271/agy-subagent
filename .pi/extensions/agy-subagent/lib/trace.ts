@@ -6,7 +6,6 @@ import { truncateToWidth as piTruncateToWidth, visibleWidth } from "@earendil-wo
 import type { AgyEvent, AgyStepUpdate } from "./types.js";
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const DEFAULT_MAX_STEPS = 30;
 const MAX_TARGET_COLS = 240;
 const MAX_QUERY_COLS = 80;
 const MAX_FALLBACK_VALUE_COLS = 80;
@@ -44,11 +43,11 @@ export interface TraceStep {
 export interface TraceSnapshot {
 	/** Schema version for structured step traces (v2). Absent on legacy v0.4.0 snapshots. */
 	version?: 2;
-	/** Deduplicated, bounded list of recent operations. */
+	/** Deduplicated list of observed operations (unbounded by default; bounded only when maxSteps is set). */
 	steps?: TraceStep[];
 	/** Total unique operations observed in the run. */
 	totalSteps?: number;
-	/** Count of earlier operations dropped from `steps` due to the inline cap. */
+	/** Count of earlier operations dropped from `steps` due to an explicit maxSteps cap. */
 	omittedSteps?: number;
 	/** Total unique operations that ended in ERROR or CANCELLED. */
 	failedSteps?: number;
@@ -278,7 +277,8 @@ export interface RunTraceOptions {
 
 /**
  * Raw parsed stdout events go to a private file.
- * Only a deduplicated, bounded step timeline enters Pi tool details.
+ * A deduplicated step timeline enters Pi tool details (unbounded by default,
+ * with per-field summary caps and copy-on-write snapshot caching).
  */
 export class RunTrace {
 	private fd: number | undefined;
@@ -292,11 +292,15 @@ export class RunTrace {
 	private omittedSteps = 0;
 	private failedSteps = 0;
 	private omitted = false;
-	private readonly maxSteps: number;
+	private readonly maxSteps: number | undefined;
 	private readonly now: () => number;
+	private cachedSnapshot: TraceSnapshot | undefined;
 
 	constructor(private readonly options: RunTraceOptions) {
-		this.maxSteps = Math.max(1, options.maxSteps ?? DEFAULT_MAX_STEPS);
+		this.maxSteps =
+			options.maxSteps !== undefined && Number.isFinite(options.maxSteps)
+				? Math.max(1, Math.floor(options.maxSteps))
+				: undefined;
 		this.now = options.now ?? (() => Date.now());
 		// Honor the existing output visibility opt-out, including the local archive.
 		if (!options.showToolOutput) return;
@@ -325,28 +329,34 @@ export class RunTrace {
 		const s = event.step_update;
 		if (!this.shouldTrackStep(s)) return;
 
-		let step = this.stepsByIndex.get(s.step_index);
-		const wasFailed = step ? isFailedStepState(step.state) : false;
-		if (!step) {
+		const existing = this.stepsByIndex.get(s.step_index);
+		const wasFailed = existing ? isFailedStepState(existing.state) : false;
+		// Copy-on-write per step so previously published snapshots remain immutable
+		// without deep-cloning every untouched step on every snapshot().
+		let step: TraceStep;
+		if (!existing) {
 			step = {
 				index: s.step_index,
 				state: s.state,
 				name: collapseInline(s.tool_name || s.tool_info?.name || s.step_type || "step", MAX_TOOL_NAME_COLS),
 				stepType: s.step_type,
 			};
-			this.stepsByIndex.set(s.step_index, step);
 			this.stepOrder.push(s.step_index);
 			this.startedAtByIndex.set(s.step_index, this.now());
 			this.totalSteps += 1;
-			while (this.stepOrder.length > this.maxSteps) {
-				const oldest = this.stepOrder.shift();
-				if (oldest !== undefined) {
-					this.stepsByIndex.delete(oldest);
-					this.startedAtByIndex.delete(oldest);
-					this.omittedSteps += 1;
-					this.omitted = true;
+			if (this.maxSteps !== undefined) {
+				while (this.stepOrder.length > this.maxSteps) {
+					const oldest = this.stepOrder.shift();
+					if (oldest !== undefined) {
+						this.stepsByIndex.delete(oldest);
+						this.startedAtByIndex.delete(oldest);
+						this.omittedSteps += 1;
+						this.omitted = true;
+					}
 				}
 			}
+		} else {
+			step = { ...existing };
 		}
 
 		step.state = s.state;
@@ -354,8 +364,11 @@ export class RunTrace {
 		if (resolvedName) {
 			step.name = collapseInline(resolvedName, MAX_TOOL_NAME_COLS);
 		}
-		if (!wasFailed && isFailedStepState(s.state)) {
+		const isFailed = isFailedStepState(s.state);
+		if (!wasFailed && isFailed) {
 			this.failedSteps += 1;
+		} else if (wasFailed && !isFailed) {
+			this.failedSteps = Math.max(0, this.failedSteps - 1);
 		}
 
 		const target = extractToolTarget(s.tool_info?.parameters, this.options.cwd);
@@ -397,17 +410,23 @@ export class RunTrace {
 				}
 			}
 		}
+
+		this.stepsByIndex.set(s.step_index, step);
+		this.cachedSnapshot = undefined;
 	}
 
 	snapshot(): TraceSnapshot {
+		if (this.cachedSnapshot) {
+			return this.cachedSnapshot;
+		}
 		const steps: TraceStep[] = [];
 		for (const idx of this.stepOrder) {
 			const step = this.stepsByIndex.get(idx);
 			if (step) {
-				steps.push({ ...step });
+				steps.push(step);
 			}
 		}
-		return {
+		const snap: TraceSnapshot = {
 			version: 2,
 			steps,
 			totalSteps: this.totalSteps,
@@ -417,6 +436,8 @@ export class RunTrace {
 			...(this.path ? { path: this.path } : {}),
 			...(this.warning ? { warning: this.warning } : {}),
 		};
+		this.cachedSnapshot = snap;
+		return snap;
 	}
 
 	close(): void {
@@ -424,7 +445,10 @@ export class RunTrace {
 		try {
 			closeSync(this.fd);
 		} catch {
-			this.warning ??= "Closing the local event log failed.";
+			if (!this.warning) {
+				this.warning = "Closing the local event log failed.";
+				this.cachedSnapshot = undefined;
+			}
 		} finally {
 			this.fd = undefined;
 		}
@@ -442,6 +466,7 @@ export class RunTrace {
 			const line = Buffer.from(`${JSON.stringify(event)}\n`);
 			if (this.bytes + line.length > (this.options.maxBytes ?? MAX_BYTES)) {
 				this.warning = "The local event log reached its size limit; later events were not saved.";
+				this.cachedSnapshot = undefined;
 				this.close();
 			} else {
 				for (let offset = 0; offset < line.length;) {
@@ -453,6 +478,7 @@ export class RunTrace {
 			}
 		} catch {
 			this.warning = "Writing the local event log failed; it may be incomplete.";
+			this.cachedSnapshot = undefined;
 			this.close();
 		}
 	}

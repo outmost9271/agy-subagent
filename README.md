@@ -15,7 +15,7 @@ autonomously, streaming progress back into pi's TUI, then returns a structured f
 ```bash
 # If you already use the original release, remove it to avoid duplicate tool names.
 pi remove npm:pi-agy-subagent@0.3.0
-pi install git:github.com/outmost9271/pi-agy-subagent-live@v0.6.0
+pi install git:github.com/outmost9271/pi-agy-subagent-live@v0.6.1
 ```
 
 Requirements: `agy` on PATH (or `AGY_BIN` env var) and an authenticated session
@@ -34,8 +34,9 @@ Requirements: `agy` on PATH (or `AGY_BIN` env var) and an authenticated session
     available terminal width passed to `Component.render(width)`. Narrow terminals (e.g. 80 columns) keep
     each step on a single compact line with target summary, status/duration, and failure reasons underneath;
     wider terminals (≥ 100 columns) expand target summaries and append a single-line output preview (`→ …`)
-    on completed steps without dumping multi-line raw output. Shows a short recent window (last 10 steps)
-    while running and up to 30 steps after completion or failure.
+    on completed steps without dumping multi-line raw output. The timeline keeps all observed operations
+    while running, while Antigravity writes its reply, and after completion or failure. After completion,
+    the expanded timeline follows the reply. Scroll back in the Pi transcript to inspect earlier rows.
   - **Raw log & live status**: links to a private local `events.jsonl` file with the full parsed `agy`
     stdout events (up to 64 MiB per run) for inspecting raw parameters or untruncated tool outputs. While
     running in TUI mode, the live status bar sits below Operations and Raw log and refreshes elapsed time
@@ -44,7 +45,8 @@ Requirements: `agy` on PATH (or `AGY_BIN` env var) and an authenticated session
     clipped by the CLI).
 - The log is created in a private temporary directory with a user-only file (`0600`) on POSIX and is never
   uploaded. Tool arguments and outputs may contain sensitive workspace data; Pi session details also retain
-  the bounded step timeline and log path (older v0.4.0/v0.3.0 session entries remain readable). Delete the
+  the operation timeline and log path (older session entries remain readable, but previously discarded
+  rows are not reconstructed). Delete the
   temporary log when no longer needed, and set `streaming.showToolOutput: false` in `.pi/antigravity.json`
   to skip both the operation timeline and the local log.
 

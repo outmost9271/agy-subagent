@@ -3,6 +3,11 @@
 Tutte le modifiche notevoli dell'estensione `antigravity` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.6.1] — Keep the operation history visible
+
+- Keep all reported operations in expanded live, completed, and failed runs instead of replacing early steps with a rolling window.
+- Keep the timeline visible during reply generation and place it below the reply after completion.
+
 ## [0.6.0] — Full tasks and responsive operations
 
 - Show the complete task in the expanded view without duplicating its preview.

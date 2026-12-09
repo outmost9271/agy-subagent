@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import {
@@ -16,9 +19,9 @@ import {
 	RunProgressReporter,
 	truncateOneline,
 } from "../.pi/extensions/agy-subagent/lib/render.js";
-import { displayWidth, type TraceSnapshot } from "../.pi/extensions/agy-subagent/lib/trace.js";
+import { displayWidth, RunTrace, type TraceSnapshot } from "../.pi/extensions/agy-subagent/lib/trace.js";
 import { describeStep } from "../.pi/extensions/agy-subagent/lib/utils.js";
-import type { AgyRunDetails, AgyStepUpdate } from "../.pi/extensions/agy-subagent/lib/types.js";
+import type { AgyEvent, AgyRunDetails, AgyStepUpdate } from "../.pi/extensions/agy-subagent/lib/types.js";
 
 function step(partial: Partial<AgyStepUpdate>): AgyStepUpdate {
 	return { conversation_id: "c", step_index: 1, state: "ACTIVE", step_type: "tool", ...partial };
@@ -640,7 +643,7 @@ describe("renderRunResult", () => {
 		expect(component.render(140).join("\n")).toContain("19s");
 	});
 
-	it("uses a shorter recent window while running and shows more steps once completed", () => {
+	it("shows the full timeline from step #1 while running and once completed (while still honoring pre-truncated snapshots)", () => {
 		const steps = Array.from({ length: 15 }, (_, i) => ({
 			index: i,
 			state: i === 2 ? ("ERROR" as const) : i === 14 ? ("ACTIVE" as const) : ("DONE" as const),
@@ -669,10 +672,11 @@ describe("renderRunResult", () => {
 			},
 			PLAIN_THEME,
 		);
-		expect(liveExpanded).toContain("Operations (last 10 of 15) · 1 failed:");
-		expect(liveExpanded).toContain("… 5 earlier step(s) omitted");
-		expect(liveExpanded).not.toContain("#5 run_command");
-		expect(liveExpanded).toContain("#6 run_command");
+		expect(liveExpanded).toContain("Operations (15) · 1 failed:");
+		expect(liveExpanded).not.toContain("earlier step(s) omitted");
+		expect(liveExpanded).toContain("✓ #1 run_command step-cmd-1");
+		expect(liveExpanded).toContain("✗ #3 run_command step-cmd-3");
+		expect(liveExpanded).toContain("↳ Error: early failure");
 		expect(liveExpanded).toContain("▸ #15 run_command step-cmd-15 running…");
 
 		const doneDetails: AgyRunDetails = {
@@ -701,6 +705,200 @@ describe("renderRunResult", () => {
 		expect(completedExpanded).toContain("✗ #3 run_command step-cmd-3");
 		expect(completedExpanded).toContain("↳ Error: early failure");
 		expect(completedExpanded).toContain("✓ #15 run_command step-cmd-15");
+
+		// Pre-truncated snapshots from older sessions or explicit maxSteps still show the omission notice.
+		const truncatedTrace: TraceSnapshot = {
+			version: 2,
+			steps: steps.slice(5),
+			totalSteps: 15,
+			omittedSteps: 5,
+			failedSteps: 1,
+			omitted: true,
+		};
+		const legacyTruncated = renderRunResult(
+			{
+				content: [],
+				details: { ...doneDetails, trace: truncatedTrace },
+				expanded: true,
+				isPartial: false,
+				isError: false,
+			},
+			PLAIN_THEME,
+		);
+		expect(legacyTruncated).toContain("Operations (last 10 of 15) · 1 failed:");
+		expect(legacyTruncated).toContain("… 5 earlier step(s) omitted");
+	});
+
+	it("preserves all 45 steps across running, agent_response streaming, completion, and failure without ACTIVE duplicates", () => {
+		const dir = mkdtempSync(join(tmpdir(), "agy-render-45-"));
+		const trace = new RunTrace({ showToolOutput: true, directory: dir });
+		let now = 10_000;
+		const reporter = new RunProgressReporter({
+			emit: () => {},
+			throttleMs: 500,
+			heartbeatMs: 10_000,
+			now: () => now,
+		});
+
+		try {
+			const makeToolEvent = (index: number, state: "ACTIVE" | "DONE"): AgyEvent => ({
+				event: "step_update",
+				step_update: {
+					conversation_id: "conv-45",
+					step_index: index,
+					step_type: "tool",
+					state,
+					tool_name: "run_command",
+					tool_info: {
+						name: "run_command",
+						parameters: state === "ACTIVE" ? { CommandLine: `step-task-${index + 1}` } : {},
+						...(state === "DONE" ? { output: `done-output-${index + 1}` } : {}),
+					},
+					...(state === "DONE" ? { duration_seconds: 0.3 } : {}),
+				},
+			});
+
+			// Steps 0..43: ACTIVE -> DONE; step 44: ACTIVE (running).
+			for (let i = 0; i < 44; i += 1) {
+				const active = makeToolEvent(i, "ACTIVE");
+				trace.add(active);
+				reporter.onEvent(active);
+				now += 300;
+				const done = makeToolEvent(i, "DONE");
+				trace.add(done);
+				reporter.onEvent(done);
+			}
+			const lastActive = makeToolEvent(44, "ACTIVE");
+			trace.add(lastActive);
+			reporter.onEvent(lastActive);
+
+			// 1) Running state: first (#1) and last (#45 ACTIVE) are both visible, and DONE steps have no ACTIVE duplicate.
+			const runningTrace = trace.snapshot();
+			const runningExpanded = renderRunResult(
+				{
+					content: [{ type: "text", text: "[agy] running" }],
+					details: { trace: runningTrace, live: reporter.liveSnapshot() },
+					expanded: true,
+					isPartial: true,
+					isError: false,
+				},
+				PLAIN_THEME,
+				120,
+			);
+			expect(runningExpanded).toContain("Operations (45):");
+			expect(runningExpanded).not.toContain("earlier step(s) omitted");
+			expect(runningExpanded).toContain("✓ #1 run_command step-task-1");
+			expect(runningExpanded).toContain("▸ #45 run_command step-task-45 running…");
+			expect(runningExpanded).not.toContain("▸ #1 run_command");
+			expect(runningExpanded).not.toContain("▸ #44 run_command");
+			expect(runningExpanded.match(/^\s+[✓✗▸] #\d+/gm)).toHaveLength(45);
+
+			// Finish step 44 -> DONE, then start agent_response streaming deltas.
+			now += 400;
+			const lastDone = makeToolEvent(44, "DONE");
+			trace.add(lastDone);
+			reporter.onEvent(lastDone);
+
+			for (const chunk of ["Final answer part 1. ", "Final answer part 2."]) {
+				now += 250;
+				const responseDelta: AgyEvent = {
+					event: "step_update",
+					step_update: {
+						conversation_id: "conv-45",
+						step_index: 45,
+						step_type: "agent_response",
+						state: "ACTIVE",
+						text_delta: chunk,
+					},
+				};
+				trace.add(responseDelta);
+				reporter.onEvent(responseDelta);
+			}
+
+			// 2) agent_response streaming phase: full timeline (#1..#45) remains visible with no ACTIVE step rows.
+			const streamingTrace = trace.snapshot();
+			const streamingInput = {
+				content: [{ type: "text", text: "[agy] streaming" }],
+				details: { trace: streamingTrace, live: reporter.liveSnapshot() },
+				expanded: true,
+				isPartial: true,
+				isError: false,
+			};
+			const streamingExpanded = renderRunResult(streamingInput, PLAIN_THEME, 120);
+			expect(streamingExpanded).toContain("Operations (45):");
+			expect(streamingExpanded).toContain("✓ #1 run_command step-task-1");
+			expect(streamingExpanded).toContain("✓ #45 run_command step-task-45");
+			expect(streamingExpanded).not.toContain("▸ #45 run_command");
+			expect(streamingExpanded.match(/^\s+▸ #\d+/gm)).toBeNull();
+			expect(streamingExpanded.match(/^\s+✓ #\d+/gm)).toHaveLength(45);
+			expect(streamingExpanded).toContain("▸ running… · 45 done");
+
+			// Component tick update reuses cached trace rendering and updates elapsed seconds identically.
+			const component = new AgyRunResultComponent(streamingInput, PLAIN_THEME);
+			expect(component.render(120).join("\n")).toBe(streamingExpanded);
+			now += 1_000;
+			const nextStreamingInput = {
+				...streamingInput,
+				details: { trace: trace.snapshot(), live: reporter.liveSnapshot() },
+			};
+			component.update(nextStreamingInput, PLAIN_THEME);
+			expect(component.render(120).join("\n")).toBe(renderRunResult(nextStreamingInput, PLAIN_THEME, 120));
+
+			// 3) Completed state with long response & diagnostics: Operations (#1..#45) appears AFTER Response and Diagnostics.
+			const doneDetails: AgyRunDetails = {
+				conversationId: "conv-45",
+				status: "SUCCESS",
+				response: Array.from({ length: 80 }, (_, i) => `long-reply-line-${i + 1}`).join("\n"),
+				cwd: "/repo",
+				durationSeconds: 42,
+				numTurns: 1,
+				progress: reporter.snapshot(),
+				trace: trace.snapshot(),
+				softDeniedNotices: [],
+				stderrTail: ["diag-line-1"],
+				resolvedModel: "m1",
+				gitRepo: false,
+			};
+			const completedExpanded = renderRunResult(
+				{ content: [], details: doneDetails, expanded: true, isPartial: false, isError: false },
+				PLAIN_THEME,
+				120,
+			);
+			expect(completedExpanded).toContain("Operations (45):");
+			expect(completedExpanded).toContain("✓ #1 run_command step-task-1");
+			expect(completedExpanded).toContain("✓ #45 run_command step-task-45");
+			expect(completedExpanded.match(/^\s+▸ #\d+/gm)).toBeNull();
+			expect(completedExpanded.match(/^\s+✓ #\d+/gm)).toHaveLength(45);
+			const responseIdx = completedExpanded.indexOf("Response:");
+			const diagIdx = completedExpanded.indexOf("Diagnostics:");
+			const opsIdx = completedExpanded.indexOf("Operations (45):");
+			expect(responseIdx).toBeGreaterThan(0);
+			expect(diagIdx).toBeGreaterThan(responseIdx);
+			expect(opsIdx).toBeGreaterThan(diagIdx);
+
+			// 4) Failed state: preserves all received operations from #1 through #45.
+			const failedExpanded = renderRunResult(
+				{
+					content: [{ type: "text", text: "agy run timed out after 10m." }],
+					details: { trace: trace.snapshot(), failure: true },
+					expanded: true,
+					isPartial: false,
+					isError: true,
+				},
+				PLAIN_THEME,
+				120,
+			);
+			expect(failedExpanded).toContain("✗ agy run timed out after 10m.");
+			expect(failedExpanded).toContain("Operations (45):");
+			expect(failedExpanded).toContain("✓ #1 run_command step-task-1");
+			expect(failedExpanded).toContain("✓ #45 run_command step-task-45");
+			expect(failedExpanded.indexOf("Operations (45):")).toBeGreaterThan(
+				failedExpanded.indexOf("✗ agy run timed out after 10m."),
+			);
+		} finally {
+			trace.close();
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("renders failed runs with the error and preserved operation trace when expanded", () => {
@@ -780,6 +978,8 @@ describe("renderRunResult", () => {
 		expect(expanded).toContain("Permission notices:");
 		expect(expanded).toContain("⚠ permission denied for rm");
 		expect(expanded).toContain("Diagnostics:");
+		expect(expanded.indexOf("Operations (1):")).toBeGreaterThan(expanded.indexOf("Response:"));
+		expect(expanded.indexOf("Operations (1):")).toBeGreaterThan(expanded.indexOf("Diagnostics:"));
 		expect(expanded).not.toContain("\x1b");
 	});
 

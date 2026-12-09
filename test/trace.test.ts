@@ -160,6 +160,66 @@ describe("RunTrace", () => {
 		});
 	});
 
+	it("retains all operations by default without evicting early steps and deduplicates ACTIVE to DONE", () => {
+		withTrace({}, (trace) => {
+			for (let i = 0; i < 45; i += 1) {
+				trace.add(update(i, "ACTIVE", { parameters: { CommandLine: `cmd-${i + 1}` } }));
+				trace.add(update(i, "DONE", { parameters: {}, output: `ok-${i + 1}` }));
+			}
+
+			const snapshot = trace.snapshot();
+			expect(snapshot.totalSteps).toBe(45);
+			expect(snapshot.omittedSteps).toBe(0);
+			expect(snapshot.omitted).toBe(false);
+			expect(snapshot.steps).toHaveLength(45);
+			expect(snapshot.steps?.[0]).toMatchObject({
+				index: 0,
+				state: "DONE",
+				target: "cmd-1",
+				outputPreview: "ok-1",
+			});
+			expect(snapshot.steps?.[44]).toMatchObject({
+				index: 44,
+				state: "DONE",
+				target: "cmd-45",
+				outputPreview: "ok-45",
+			});
+			expect(snapshot.steps?.filter((s) => s.state === "ACTIVE")).toHaveLength(0);
+			expect(new Set(snapshot.steps?.map((s) => s.index)).size).toBe(45);
+		});
+	});
+
+	it("caches unchanged snapshots across agent_response deltas while keeping prior snapshots independent", () => {
+		withTrace({}, (trace) => {
+			trace.add(update(0, "ACTIVE", { parameters: { CommandLine: "first" } }));
+			trace.add(update(1, "ACTIVE", { parameters: { CommandLine: "second" } }));
+			const before = trace.snapshot();
+
+			// Repeated snapshots without tracked changes (including agent_response deltas) reuse the cached snapshot.
+			expect(trace.snapshot()).toBe(before);
+			trace.add({
+				event: "step_update",
+				step_update: {
+					conversation_id: "test",
+					step_index: 2,
+					step_type: "agent_response",
+					state: "ACTIVE",
+					text_delta: "streaming reply...",
+				},
+			});
+			expect(trace.snapshot()).toBe(before);
+
+			// Updating step 1 produces a new snapshot without mutating `before`, while reusing untouched step 0.
+			trace.add(update(1, "DONE", { parameters: {}, output: "done-2" }));
+			const after = trace.snapshot();
+			expect(after).not.toBe(before);
+			expect(after.steps).not.toBe(before.steps);
+			expect(before.steps?.[1]?.state).toBe("ACTIVE");
+			expect(after.steps?.[1]?.state).toBe("DONE");
+			expect(after.steps?.[0]).toBe(before.steps?.[0]);
+		});
+	});
+
 	it("bounds inline step history and long output independently from the full raw archive", () => {
 		withTrace({ maxSteps: 3 }, (trace) => {
 			for (let i = 0; i < 5; i += 1) {

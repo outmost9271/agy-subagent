@@ -34,8 +34,6 @@ export const OUTPUT_PREVIEW_CHARS = 200;
 
 const MAX_RESPONSE_LINES = 120;
 const MAX_RESPONSE_CHARS = 16_000;
-const MAX_LEGACY_TRACE_LINES = 40;
-const LIVE_VISIBLE_STEPS = 10;
 const MAX_ROW_NAME_COLS = 24;
 const DEFAULT_RENDER_WIDTH = 80;
 const WIDE_PREVIEW_MIN_WIDTH = 100;
@@ -521,25 +519,7 @@ function renderStepRow(step: TraceStep, theme: RenderTheme, width: number): stri
 	return rows;
 }
 
-function selectVisibleSteps(steps: readonly TraceStep[], maxVisibleSteps: number | undefined): TraceStep[] {
-	if (maxVisibleSteps === undefined || steps.length <= maxVisibleSteps) {
-		return [...steps];
-	}
-	const tail = steps.slice(-maxVisibleSteps);
-	const earlierActive = steps.slice(0, steps.length - maxVisibleSteps).filter((s) => s.state === "ACTIVE");
-	if (earlierActive.length === 0) {
-		return tail;
-	}
-	const keepTail = Math.max(0, maxVisibleSteps - earlierActive.length);
-	return [...earlierActive.slice(-maxVisibleSteps), ...(keepTail > 0 ? tail.slice(-keepTail) : [])];
-}
-
-function renderThemedTrace(
-	trace: TraceSnapshot | undefined,
-	theme: RenderTheme,
-	width: number,
-	opts?: { maxVisibleSteps?: number | undefined },
-): string[] {
+function renderThemedTrace(trace: TraceSnapshot | undefined, theme: RenderTheme, width: number): string[] {
 	if (!trace) return [];
 	const lines: string[] = [];
 
@@ -547,7 +527,7 @@ function renderThemedTrace(
 		if (trace.steps.length > 0) {
 			const total = trace.totalSteps ?? trace.steps.length;
 			const failed = trace.failedSteps ?? trace.steps.filter((s) => isFailedStepState(s.state)).length;
-			const visible = selectVisibleSteps(trace.steps, opts?.maxVisibleSteps);
+			const visible = trace.steps;
 			const hiddenSteps = Math.max(0, total - visible.length);
 			const countText = hiddenSteps > 0 ? `last ${visible.length} of ${total}` : String(total);
 			let header = theme.fg("dim", `Operations (${countText})`);
@@ -567,11 +547,7 @@ function renderThemedTrace(
 	} else if (Array.isArray(trace.lines) && trace.lines.length > 0) {
 		// Legacy v0.4.0 snapshot fallback for existing Pi sessions.
 		lines.push(theme.fg("dim", "Operation trace (legacy):"));
-		const visible = trace.lines.slice(-MAX_LEGACY_TRACE_LINES);
-		if (trace.lines.length > MAX_LEGACY_TRACE_LINES) {
-			lines.push(theme.fg("dim", `  … ${trace.lines.length - MAX_LEGACY_TRACE_LINES} earlier line(s) omitted`));
-		}
-		for (const rawLine of visible) {
+		for (const rawLine of trace.lines) {
 			lines.push(theme.fg("muted", `  ${displayText(rawLine)}`));
 		}
 	}
@@ -667,9 +643,7 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme,
 	const partial = details as PartialRunDetails | undefined;
 	const d = details as AgyRunDetails | undefined;
 	const trace = partial?.trace;
-	const traceLines = expanded
-		? renderThemedTrace(trace, theme, safeWidth, isPartial ? { maxVisibleSteps: LIVE_VISIBLE_STEPS } : undefined)
-		: [];
+	const traceLines = expanded ? renderThemedTrace(trace, theme, safeWidth) : [];
 
 	if (isPartial) {
 		const lastText = [...content].reverse().find((c) => c.type === "text" && typeof c.text === "string")?.text;
@@ -738,10 +712,6 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme,
 		return lines.join("\n");
 	}
 
-	if (traceLines.length > 0) {
-		lines.push("", ...traceLines);
-	}
-
 	if (d.response) {
 		const cleanedResponse = displayText(d.response);
 		const bounded = truncateMultiline(cleanedResponse, MAX_RESPONSE_LINES, MAX_RESPONSE_CHARS);
@@ -774,6 +744,10 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme,
 		}
 	}
 
+	if (traceLines.length > 0) {
+		lines.push("", ...traceLines);
+	}
+
 	return lines.join("\n");
 }
 
@@ -783,6 +757,10 @@ export class AgyRunResultComponent implements Component {
 	private theme: RenderTheme;
 	private cachedWidth: number | undefined;
 	private cachedLines: string[] | undefined;
+	private cachedTrace: TraceSnapshot | undefined;
+	private cachedTraceTheme: RenderTheme | undefined;
+	private cachedTraceWidth: number | undefined;
+	private cachedTraceWrappedLines: string[] | undefined;
 
 	constructor(input: RenderRunResultInput, theme: RenderTheme) {
 		this.input = input;
@@ -792,18 +770,53 @@ export class AgyRunResultComponent implements Component {
 	update(input: RenderRunResultInput, theme: RenderTheme): void {
 		this.input = input;
 		this.theme = theme;
-		this.invalidate();
+		this.cachedWidth = undefined;
+		this.cachedLines = undefined;
 	}
 
 	invalidate(): void {
 		this.cachedWidth = undefined;
 		this.cachedLines = undefined;
+		this.cachedTrace = undefined;
+		this.cachedTraceTheme = undefined;
+		this.cachedTraceWidth = undefined;
+		this.cachedTraceWrappedLines = undefined;
 	}
 
 	render(width: number): string[] {
 		const safeWidth = Math.max(1, Math.floor(width));
 		if (this.cachedLines && this.cachedWidth === safeWidth) {
 			return this.cachedLines;
+		}
+		if (this.input.isPartial && this.input.expanded) {
+			const partial = this.input.details as PartialRunDetails | undefined;
+			const trace = partial?.trace;
+			if (trace) {
+				let wrappedTrace = this.cachedTraceWrappedLines;
+				if (
+					!wrappedTrace ||
+					this.cachedTrace !== trace ||
+					this.cachedTraceTheme !== this.theme ||
+					this.cachedTraceWidth !== safeWidth
+				) {
+					const traceLines = renderThemedTrace(trace, this.theme, safeWidth);
+					wrappedTrace =
+						traceLines.length > 0 ? wrapTextWithAnsi(traceLines.join("\n").replace(/\t/g, "   "), safeWidth) : [];
+					this.cachedTrace = trace;
+					this.cachedTraceTheme = this.theme;
+					this.cachedTraceWidth = safeWidth;
+					this.cachedTraceWrappedLines = wrappedTrace;
+				}
+				const lastText = [...this.input.content]
+					.reverse()
+					.find((c) => c.type === "text" && typeof c.text === "string")?.text;
+				const statusLine = formatLiveStatusLine(partial?.live, trace, lastText, true, this.theme, safeWidth);
+				const wrappedStatus = wrapTextWithAnsi(statusLine.replace(/\t/g, "   "), safeWidth);
+				const lines = wrappedTrace.length > 0 ? [...wrappedTrace, "", ...wrappedStatus] : wrappedStatus;
+				this.cachedWidth = safeWidth;
+				this.cachedLines = lines;
+				return lines;
+			}
 		}
 		const content = renderRunResult(this.input, this.theme, safeWidth);
 		if (!content) {
