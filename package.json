@@ -1,6 +1,6 @@
 {
 	"name": "pi-agy-subagent-live",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"description": "Delegate coding tasks to the Google Antigravity CLI (agy) as an external pi sub-agent — headless runs with live progress, workspace diffstat, conversation memory, per-cwd locking and output truncation.",
 	"license": "MIT",
 	"author": "Alessandro Chiabodo",

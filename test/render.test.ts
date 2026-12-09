@@ -872,9 +872,10 @@ describe("renderRunResult", () => {
 			const responseIdx = completedExpanded.indexOf("Response:");
 			const diagIdx = completedExpanded.indexOf("Diagnostics:");
 			const opsIdx = completedExpanded.indexOf("Operations (45):");
-			expect(responseIdx).toBeGreaterThan(0);
+			expect(responseIdx).toBe(0);
 			expect(diagIdx).toBeGreaterThan(responseIdx);
 			expect(opsIdx).toBeGreaterThan(diagIdx);
+			expect(completedExpanded.lastIndexOf("✓ SUCCESS")).toBeGreaterThan(opsIdx);
 
 			// 4) Failed state: preserves all received operations from #1 through #45.
 			const failedExpanded = renderRunResult(
@@ -961,7 +962,8 @@ describe("renderRunResult", () => {
 			{ content: [], details, expanded: false, isPartial: false, isError: false },
 			PLAIN_THEME,
 		);
-		expect(collapsed).toContain("✓ SUCCESS · 2 turn(s) · 12s · 1.2k in/300 out · conv conv-1");
+		const summary = "✓ SUCCESS · 2 turn(s) · 12s · 1.2k in/300 out · conv conv-1";
+		expect(collapsed.split("\n").at(-1)).toBe(summary);
 		expect(collapsed).toContain("↯ workspace: 2 file(s) changed, +10 -3 (a.ts, b.ts)");
 		expect(collapsed).toContain("resp-line-1");
 
@@ -980,6 +982,7 @@ describe("renderRunResult", () => {
 		expect(expanded).toContain("Diagnostics:");
 		expect(expanded.indexOf("Operations (1):")).toBeGreaterThan(expanded.indexOf("Response:"));
 		expect(expanded.indexOf("Operations (1):")).toBeGreaterThan(expanded.indexOf("Diagnostics:"));
+		expect(expanded.split("\n").at(-1)).toBe(summary);
 		expect(expanded).not.toContain("\x1b");
 	});
 

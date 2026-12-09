@@ -681,10 +681,11 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme,
 		tokensOut: d.progress.tokensOut,
 	})}`;
 	const failedOps = trace?.failedSteps ?? trace?.steps?.filter((s) => isFailedStepState(s.state)).length ?? 0;
-	const headLine =
+	const summaryLine =
 		theme.fg(ok ? "success" : "error", head) +
 		(failedOps > 0 ? theme.fg("dim", " · ") + theme.fg("error", `${failedOps} op error(s)`) : "");
-	const lines: string[] = [headLine];
+	const lines: string[] = [];
+	const withSummary = () => [...(lines[0] === "" ? lines.slice(1) : lines), summaryLine].join("\n");
 
 	// Workspace diffstat (when cwd is a git repo and files changed).
 	const ws = d.workspaceChanges;
@@ -709,7 +710,7 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme,
 		if (d.response) {
 			lines.push("", theme.fg("dim", truncateOneline(displayText(d.response), 160)));
 		}
-		return lines.join("\n");
+		return withSummary();
 	}
 
 	if (d.response) {
@@ -748,7 +749,7 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme,
 		lines.push("", ...traceLines);
 	}
 
-	return lines.join("\n");
+	return withSummary();
 }
 
 /** Width-aware Pi TUI component for agy_run results (adapts to Component.render(width)). */
