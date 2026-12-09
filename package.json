@@ -1,6 +1,6 @@
 {
-	"name": "pi-agy-subagent-live",
-	"version": "0.6.2",
+	"name": "agy-subagent",
+	"version": "0.6.3",
 	"description": "Delegate coding tasks to the Google Antigravity CLI (agy) as an external pi sub-agent — headless runs with live progress, workspace diffstat, conversation memory, per-cwd locking and output truncation.",
 	"license": "MIT",
 	"author": "Alessandro Chiabodo",
@@ -16,14 +16,15 @@
 	],
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/outmost9271/pi-agy-subagent-live.git"
+		"url": "git+https://github.com/outmost9271/agy-subagent.git"
 	},
-	"homepage": "https://github.com/outmost9271/pi-agy-subagent-live#readme",
+	"homepage": "https://github.com/outmost9271/agy-subagent#readme",
 	"bugs": {
-		"url": "https://github.com/outmost9271/pi-agy-subagent-live/issues"
+		"url": "https://github.com/outmost9271/agy-subagent/issues"
 	},
 	"type": "module",
 	"files": [
+		"extensions/index.ts",
 		".pi/extensions/agy-subagent",
 		"README.md",
 		"CHANGELOG.md"
@@ -31,7 +32,7 @@
 	"pi": {
 		"changelogPath": ".pi/extensions/agy-subagent/CHANGELOG.md",
 		"extensions": [
-			".pi/extensions/agy-subagent/index.ts"
+			"extensions/index.ts"
 		]
 	},
 	"peerDependencies": {

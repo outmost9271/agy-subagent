@@ -12,5 +12,5 @@
 		"exactOptionalPropertyTypes": true,
 		"types": ["node"]
 	},
-	"include": [".pi/extensions/agy-subagent/**/*.ts", "test/**/*.ts"]
+	"include": ["extensions/**/*.ts", ".pi/extensions/agy-subagent/**/*.ts", "test/**/*.ts"]
 }

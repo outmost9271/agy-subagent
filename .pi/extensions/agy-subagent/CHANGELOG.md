@@ -1,7 +1,12 @@
 # Changelog
 
-Tutte le modifiche notevoli dell'estensione `antigravity` sono documentate qui.
+Tutte le modifiche notevoli dell'estensione `agy-subagent` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
+
+## [0.6.3] — Rename the package to agy-subagent
+
+- Rename the repository and Pi package to `agy-subagent`. Existing tool names and settings stay the same.
+- Use `extensions/index.ts` so Pi's compact startup list shows only the repository name.
 
 ## [0.6.1] — Keep the operation history visible
 

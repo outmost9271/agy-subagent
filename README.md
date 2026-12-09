@@ -1,4 +1,4 @@
-# pi-agy-subagent-live
+# agy-subagent
 
 A fork of [AChiabodo/pi-agy-subagent](https://github.com/AChiabodo/pi-agy-subagent) focused on inspecting live runs in Pi.
 
@@ -13,10 +13,12 @@ autonomously, streaming progress back into pi's TUI, then returns a structured f
 ## Install
 
 ```bash
-# If you already use the original release, remove it to avoid duplicate tool names.
-pi remove npm:pi-agy-subagent@0.3.0
-pi install git:github.com/outmost9271/pi-agy-subagent-live@v0.6.1
+pi install git:github.com/outmost9271/agy-subagent@v0.6.3
 ```
+
+If you already have this fork installed under its former name, or have the upstream
+npm package installed, run `pi list` and remove the old source with `pi remove`
+before installing. Both packages register the same tool names.
 
 Requirements: `agy` on PATH (or `AGY_BIN` env var) and an authenticated session
 (run `agy` interactively once, or configure headless auth with `GEMINI_API_KEY`).

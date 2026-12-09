@@ -1,20 +1,14 @@
-# pi-agy-subagent
+# agy-subagent
 
-> **pi-agy-subagent** — delega task di coding alla Google Antigravity CLI (`agy`) come
+> **agy-subagent** — delega task di coding alla Google Antigravity CLI (`agy`) come
 > sub-agent esterno di [pi](https://pi.dev). Progetto indipendente, non affiliato a Google.
-
-[![npm](https://img.shields.io/npm/v/pi-agy-subagent)](https://www.npmjs.com/package/pi-agy-subagent)
-
-Estensione **project-local** per pi che registra l'Antigravity CLI di Google (`agy`) come sub-agente esterno.
 
 ## Installazione
 
-Come pacchetto pi (da npm o direttamente da GitHub):
+Come pacchetto pi direttamente da GitHub:
 
 ```bash
-pi install npm:pi-agy-subagent
-# oppure
-pi install github:AChiabodo/pi-agy-subagent
+pi install git:github.com/outmost9271/agy-subagent@v0.6.3
 ```
 
 Come estensione project-local (questo repository): pi carica automaticamente
