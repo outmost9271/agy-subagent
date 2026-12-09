@@ -13,7 +13,7 @@ autonomously, streaming progress back into pi's TUI, then returns a structured f
 ## Install
 
 ```bash
-pi install git:github.com/outmost9271/agy-subagent@v0.6.5
+pi install git:github.com/outmost9271/agy-subagent@v0.6.6
 ```
 
 If you already have this fork installed under its former name, or have the upstream
@@ -62,7 +62,7 @@ pi install git:github.com/outmost9271/pi-footer@v0.1.0
 
 In the Pi TUI, badges appear after `agy_run` reports a recognized Antigravity model (or a successful run records token usage and has a resolved model pin). Gemini models use `AGY-G`; recognized third-party models (`claude-*`, `gpt-*`) use `AGY-3P`. Each used pool shows the remaining 5-hour and 7-day quotas and optional reset countdowns. Pi's own selected model does not affect the badges.
 
-The provider queries `agy usage --json` in the first recognized run's working directory using the same CLI and inherited environment. It refreshes every minute or at an observed reset, with backoff on failure. `⋯` means pending, `—` means no bucket data, `~` marks older cached data during a refresh, and `?` marks a failed refresh. Quota data is kept only in memory and cleared when the session changes or ends. No quota queries run in headless modes.
+The provider queries `agy usage --json` in the first recognized run's working directory using the same CLI and inherited environment. It refreshes every minute or at an observed reset, with backoff on failure. `⋯` means pending, `—` means no bucket data, `~` marks older cached data during a refresh, and `?` marks a failed refresh. Quota values stay in memory. Reloading or resuming a session restores which pools were used from its run history and queries fresh values; a new session starts with no visible pools. No quota queries run in headless modes.
 
 ## Tools
 

@@ -29,9 +29,11 @@ function harness(mode = "tui") {
 	const bus = new EventEmitter();
 	const lifecycle = new EventEmitter();
 	const updates: { source: string; groups: { badges: { text: string; fg: string }[][] }[] }[] = [];
+	const persisted: unknown[] = [];
 	bus.on(update, (data) => updates.push(data));
 	const pi = {
 		on: lifecycle.on.bind(lifecycle),
+		appendEntry: (customType: string, data: unknown) => persisted.push({ type: "custom", customType, data }),
 		events: {
 			emit: bus.emit.bind(bus),
 			on(channel: string, handler: () => void) {
@@ -39,17 +41,19 @@ function harness(mode = "tui") {
 				return () => bus.off(channel, handler);
 			},
 		},
-	} as unknown as Pick<ExtensionAPI, "events" | "on">;
+	} as unknown as Pick<ExtensionAPI, "events" | "on" | "appendEntry">;
 	const query = vi.fn<(cwd: string, signal: AbortSignal) => Promise<ReturnType<typeof fixtureBuckets>>>(async () =>
 		fixtureBuckets(),
 	);
 	const quota = registerAgyQuota(pi, query);
-	const start = () => lifecycle.emit("session_start", {}, { mode });
+	const start = (entries: unknown[] = []) =>
+		lifecycle.emit("session_start", {}, { mode, cwd: "/session", sessionManager: { getEntries: () => entries } });
 	start();
 	return {
 		quota,
 		query,
 		updates,
+		persisted,
 		latest: () => updates.at(-1),
 		text: () => updates.at(-1)?.groups.map((group) => group.badges.map((badge) => badge[0]?.text)),
 		request: () => bus.emit(request, {}),
@@ -228,6 +232,37 @@ describe("AGY quota TUI provider", () => {
 		quota.trackRun()?.onInit("/actual", "gemini-test");
 		await vi.advanceTimersByTimeAsync(0);
 		expect(text()).toEqual([["[AGY-G 7d ?]", "[AGY-G 5h ?]"]]);
+		stop();
+	});
+
+	it("restores used pools on reload from earlier tool results and new pool markers without caching quota", async () => {
+		const { quota, query, text, start, stop, persisted } = harness();
+		const run = quota.trackRun();
+		run?.onInit("/original", "claude-sonnet-test");
+		run?.onInit("/original", "claude-sonnet-test");
+		expect(persisted).toEqual([{ type: "custom", customType: "agy-subagent.quota-pool.v1", data: { pool: "3P" } }]);
+		await vi.advanceTimersByTimeAsync(0);
+		stop();
+		const legacy = (resolvedModel: string, status = "SUCCESS", numTurns = 1, toolName = "agy_run") => ({
+			type: "message",
+			message: { role: "toolResult", toolName, details: { resolvedModel, status, numTurns } },
+		});
+		start([
+			legacy("claude-test", "ERROR"),
+			legacy("claude-test", "SUCCESS", 0),
+			legacy("gemini-test", "SUCCESS", 1, "other"),
+		]);
+		expect(text()).toEqual([]);
+		expect(query).toHaveBeenCalledTimes(1);
+		start([legacy("gemini-4-neon-low"), legacy("gemini-4-carbon-low"), ...persisted]);
+		expect(text()).toEqual([
+			["[AGY-G 7d ⋯]", "[AGY-G 5h ⋯]"],
+			["[AGY-3P 7d ⋯]", "[AGY-3P 5h ⋯]"],
+		]);
+		expect(query).toHaveBeenCalledTimes(2);
+		expect(query).toHaveBeenLastCalledWith("/session", expect.any(AbortSignal));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(text()?.[0]?.[1]).toBe("[AGY-G 5h 80% 1h40m]");
 		stop();
 	});
 

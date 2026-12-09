@@ -12,6 +12,7 @@ const CADENCE_MS = 60_000;
 const STALE_AFTER_MS = 90_000;
 const MAX_BACKOFF_MS = 15 * 60_000;
 const QUERY_TIMEOUT_MS = 15_000;
+const USED_POOL = "agy-subagent.quota-pool.v1";
 
 type Pool = (typeof POOLS)[number]["label"];
 type BucketId = (typeof POOLS)[number]["ids"][number];
@@ -88,6 +89,27 @@ function poolFor(model: unknown): Pool | undefined {
 	return undefined;
 }
 
+function usedPools(entries: readonly unknown[]): Set<Pool> {
+	const pools = new Set<Pool>();
+	for (const value of entries) {
+		const entry = object(value);
+		if (entry?.type === "custom" && entry.customType === USED_POOL) {
+			const pool = object(entry.data)?.pool;
+			if (pool === "G" || pool === "3P") pools.add(pool);
+			continue;
+		}
+		// Older versions already recorded the model for completed tool runs.
+		if (entry?.type !== "message") continue;
+		const message = object(entry.message);
+		if (message?.role !== "toolResult" || message.toolName !== "agy_run" || message.isError === true) continue;
+		const details = object(message.details);
+		if (details?.status !== "SUCCESS" || typeof details.numTurns !== "number" || !(details.numTurns > 0)) continue;
+		const pool = poolFor(details.resolvedModel);
+		if (pool) pools.add(pool);
+	}
+	return pools;
+}
+
 function countdown(resetAt: number, now: number): string {
 	const minutes = Math.max(0, Math.ceil((resetAt - now) / 60_000));
 	const hours = Math.floor(minutes / 60);
@@ -112,14 +134,15 @@ class QuotaSession {
 		private readonly query: Query,
 	) {}
 
-	activate(cwd: string, model: unknown): void {
-		if (this.abort.signal.aborted) return;
-		const pool = poolFor(model);
-		if (!pool || this.pools.has(pool)) return;
-		this.pools.add(pool);
+	activate(cwd: string, pools: Iterable<Pool>): boolean {
+		if (this.abort.signal.aborted) return false;
+		const previousCount = this.pools.size;
+		for (const pool of pools) this.pools.add(pool);
+		if (previousCount === this.pools.size) return false;
 		this.cwd ??= cwd;
 		this.timer ??= setInterval(() => this.tick(), 1000).unref();
 		this.tick();
+		return true;
 	}
 
 	stop(): void {
@@ -194,7 +217,10 @@ class QuotaSession {
 	}
 }
 
-export function registerAgyQuota(pi: Pick<ExtensionAPI, "on" | "events">, query: Query = queryAgyQuota) {
+export function registerAgyQuota(
+	pi: Pick<ExtensionAPI, "on" | "events" | "appendEntry">,
+	query: Query = queryAgyQuota,
+) {
 	let session: QuotaSession | undefined;
 	let unsubscribe: (() => void) | undefined;
 	const emit = (groups: Group[]) => pi.events.emit("pi-footer:v1:update", { source: "agy", groups });
@@ -209,7 +235,8 @@ export function registerAgyQuota(pi: Pick<ExtensionAPI, "on" | "events">, query:
 		if (ctx.mode !== "tui") return;
 		session = new QuotaSession(emit, query);
 		unsubscribe = pi.events.on("pi-footer:v1:request", () => session?.publish(true));
-		session.publish(true);
+		// Quota values stay in memory; reload only restores which pools to query.
+		if (!session.activate(ctx.cwd, usedPools(ctx.sessionManager.getEntries()))) session.publish(true);
 	});
 	pi.on("session_shutdown", (_event, ctx) => {
 		stop();
@@ -221,10 +248,14 @@ export function registerAgyQuota(pi: Pick<ExtensionAPI, "on" | "events">, query:
 			const current = session;
 			if (!current) return undefined;
 			let runtimeReported = false;
+			const activate = (cwd: string, model: unknown) => {
+				const pool = poolFor(model);
+				if (pool && current.activate(cwd, [pool])) pi.appendEntry(USED_POOL, { pool });
+			};
 			const onInit = (cwd: string, model: unknown) => {
 				if (typeof model !== "string" || !model.trim()) return;
 				runtimeReported = true;
-				current.activate(cwd, model);
+				activate(cwd, model);
 			};
 			return {
 				onInit,
@@ -238,7 +269,7 @@ export function registerAgyQuota(pi: Pick<ExtensionAPI, "on" | "events">, query:
 						usage?.cache_read_tokens,
 					];
 					if (counts.some((n) => typeof n === "number" && Number.isFinite(n) && n > 0)) {
-						current.activate(cwd, pinnedModel);
+						activate(cwd, pinnedModel);
 					}
 				},
 			};

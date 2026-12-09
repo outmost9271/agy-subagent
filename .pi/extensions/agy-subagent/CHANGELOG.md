@@ -3,6 +3,10 @@
 Tutte le modifiche notevoli dell'estensione `agy-subagent` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.6.6] — Restore AGY quota badges on reload
+
+- Rebuild the active quota pools from this Pi session's prior runs. Fetch fresh quota after reload; persist only which pools were used, never account quota values.
+
 ## [0.6.5] — Weekly quota badges first
 
 - Show the weekly badge before the five-hour badge within each AGY quota pool, with G still before 3P.

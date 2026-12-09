@@ -8,7 +8,7 @@
 Come pacchetto pi direttamente da GitHub:
 
 ```bash
-pi install git:github.com/outmost9271/agy-subagent@v0.6.5
+pi install git:github.com/outmost9271/agy-subagent@v0.6.6
 ```
 
 Come estensione project-local (questo repository): pi carica automaticamente
