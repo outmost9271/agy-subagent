@@ -34,6 +34,7 @@ import { CwdLock } from "./lib/parallelism.js";
 import { shapeResponse, type OutputMode } from "./lib/output.js";
 import { formatWorkspaceNotice, snapshotWorkspace, type WorkspaceSnapshot } from "./lib/workspace.js";
 import { formatRunHeader, formatRunSummary, RunProgressReporter, truncateOneline } from "./lib/render.js";
+import { displayText, formatTrace, RunTrace, type TraceSnapshot } from "./lib/trace.js";
 import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
 import { resolveCwd, toPiUsage } from "./lib/utils.js";
 import {
@@ -212,12 +213,13 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			// workspace): fail fast (default) or queue, per project config.
 			const releaseLock = await cwdLock.acquire(cwd, cfg.parallelism.sameCwd, signal);
 
+			const trace = new RunTrace({ showToolOutput: cfg.streaming.showToolOutput });
 			// Live progress: DONE steps always emit, ACTIVE/delta steps are throttled,
 			// and a heartbeat guarantees feedback even when agy is silent inside a
 			// long single step (e.g. one huge agent_response).
 			const reporter = new RunProgressReporter({
 				emit: (text) => {
-					onUpdate?.({ content: [{ type: "text", text }], details: {} });
+					onUpdate?.({ content: [{ type: "text", text }], details: { trace: trace.snapshot() } });
 				},
 				throttleMs: cfg.streaming.stepThrottleMs,
 				heartbeatMs: cfg.streaming.heartbeatMs,
@@ -234,6 +236,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 					timeoutMs: timeoutMin * 60_000 + 15_000,
 					signal,
 					onEvent: (event) => {
+						trace.add(event);
 						reporter.onEvent(event);
 					},
 				});
@@ -244,17 +247,23 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				}
 			} finally {
 				reporter.stopHeartbeat();
+				trace.close();
 				releaseLock();
 			}
 
+			const fail = (message: string) => ({
+				content: [{ type: "text" as const, text: message }],
+				details: { trace: trace.snapshot(), failure: true as const },
+				isError: true as const,
+			});
 			if (outcome.aborted) {
-				throw new Error("agy run aborted.");
+				return fail("agy run aborted.");
 			}
 			if (outcome.spawnError?.code === "ENOENT") {
-				throw new Error(formatBinaryNotFound(agyBinary()));
+				return fail(formatBinaryNotFound(agyBinary()));
 			}
 			if (outcome.timedOut) {
-				throw new Error(
+				return fail(
 					`agy run timed out after ${timeoutMin}m. Partial diagnostics:\n${outcome.stderrTail.join("\n").slice(-1000)}`,
 				);
 			}
@@ -262,13 +271,13 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			const result = outcome.result;
 			if (!result) {
 				const tail = outcome.stderrTail.join("\n").slice(-1500);
-				throw new Error(
+				return fail(
 					`agy exited (code ${outcome.exitCode}) without producing a result. ${diagnoseNoResult(outcome.exitCode, outcome.stderrTail)}` +
 						(tail ? `\nDiagnostics:\n${tail}` : ""),
 				);
 			}
 			if (!isSuccessfulStatus(result.status)) {
-				throw new Error(
+				return fail(
 					`agy run failed (status: ${result.status}, exit code ${outcome.exitCode}).` +
 						(result.error ? `\nError: ${result.error}` : "") +
 						(outcome.stderrTail.length ? `\nDiagnostics tail:\n${outcome.stderrTail.join("\n").slice(-800)}` : ""),
@@ -311,6 +320,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				durationSeconds: result.duration_seconds,
 				numTurns: result.num_turns,
 				progress: reporter.snapshot(),
+				trace: trace.snapshot(),
 				softDeniedNotices: softDenied,
 				stderrTail: outcome.stderrTail.slice(-10),
 				resolvedModel: outcome.init?.model ?? params.model ?? "(default)",
@@ -356,6 +366,9 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 					agent: args.agent,
 				}),
 			);
+			if (context.expanded && typeof args.prompt === "string") {
+				content += `\n${theme.fg("dim", "Task:")}\n${displayText(args.prompt)}`;
+			}
 			text.setText(content);
 			return text;
 		},
@@ -363,19 +376,20 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		renderResult(result, { expanded, isPartial }, theme, context) {
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
 			const d = result.details as AgyRunDetails | undefined;
+			const trace = expanded ? formatTrace((result.details as { trace?: TraceSnapshot } | undefined)?.trace) : "";
 
-			// Streaming: show the latest progress line emitted via onUpdate.
 			if (isPartial) {
 				const last = [...result.content].reverse().find((c) => c.type === "text");
-				text.setText(theme.fg("muted", last ? truncateOneline(last.text, 160) : "running…"));
+				const status = last ? truncateOneline(displayText(last.text), 160) : "running…";
+				text.setText(theme.fg("muted", status) + (trace ? `\n${theme.fg("toolOutput", trace)}` : ""));
 				return text;
 			}
 
-			// Thrown errors (validation, abort, timeout): pi renders the error, but a
-			// compact header keeps the row readable.
-			if (!d) {
+			if (context.isError || !d?.progress) {
 				const first = result.content.find((c) => c.type === "text");
-				text.setText(theme.fg("error", `✗ ${first ? truncateOneline(first.text, 200) : "agy_run failed"}`));
+				const error = displayText(first?.text ?? "agy_run failed");
+				const message = expanded ? error : truncateOneline(error, 200);
+				text.setText(theme.fg("error", `✗ ${message}`) + (trace ? `\n${theme.fg("toolOutput", trace)}` : ""));
 				return text;
 			}
 
@@ -411,6 +425,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 				}
 			}
 
+			if (trace) lines.push("", theme.fg("toolOutput", trace));
 			const response = d.response;
 			if (response) {
 				lines.push("");

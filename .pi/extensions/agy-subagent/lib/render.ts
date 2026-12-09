@@ -175,6 +175,11 @@ export class RunProgressReporter {
 		}
 		const s = event.step_update;
 		applyStepUpdate(this.progress, s);
+		if (s.state === "ERROR" || s.state === "CANCELLED") {
+			this.progress.activeTool = undefined;
+			this.send(`[agy] step ${s.step_index} · ${s.tool_name ?? s.step_type} · ${s.state}`);
+			return;
+		}
 		if (s.state === "DONE") {
 			const line = describeStep(event, { showToolOutput: this.showToolOutput });
 			if (line) {

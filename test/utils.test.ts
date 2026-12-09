@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { describeStep, resolveCwd, toPiUsage } from "../.pi/extensions/agy-subagent/lib/utils.js";
 import type { AgyEvent } from "../.pi/extensions/agy-subagent/lib/types.js";
 
-const SESSION_CWD = "F:/repo";
+const SESSION_CWD = resolve("repo");
+const ABS_CWD = resolve("abs");
+const ABS_PATH = resolve("abs", "path");
 
 describe("resolveCwd", () => {
 	it("falls back to the session cwd for missing/empty values", () => {
@@ -13,14 +15,14 @@ describe("resolveCwd", () => {
 	});
 
 	it("strips a leading '@' (model path prefix) with optional whitespace", () => {
-		expect(resolveCwd("@F:/abs", SESSION_CWD)).toBe("F:/abs");
-		expect(resolveCwd("@ F:/abs", SESSION_CWD)).toBe("F:/abs");
+		expect(resolveCwd(`@${ABS_CWD}`, SESSION_CWD)).toBe(ABS_CWD);
+		expect(resolveCwd(`@ ${ABS_CWD}`, SESSION_CWD)).toBe(ABS_CWD);
 		expect(resolveCwd("@", SESSION_CWD)).toBe(SESSION_CWD);
 	});
 
 	it("returns absolute paths unchanged (trimmed)", () => {
-		expect(resolveCwd("F:/abs/path", SESSION_CWD)).toBe("F:/abs/path");
-		expect(resolveCwd("  F:/abs/path  ", SESSION_CWD)).toBe("F:/abs/path");
+		expect(resolveCwd(ABS_PATH, SESSION_CWD)).toBe(ABS_PATH);
+		expect(resolveCwd(`  ${ABS_PATH}  `, SESSION_CWD)).toBe(ABS_PATH);
 	});
 
 	it("resolves relative paths against the session cwd", () => {

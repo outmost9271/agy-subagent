@@ -4,6 +4,7 @@
  * Reference: https://antigravity.google/docs/cli/headless/
  */
 
+import type { TraceSnapshot } from "./trace.js";
 import type { WorkspaceChanges } from "./workspace.js";
 
 export interface AgyUsage {
@@ -57,7 +58,7 @@ export interface AgyToolInfo {
 export interface AgyStepUpdate {
 	conversation_id: string;
 	step_index: number;
-	state: "ACTIVE" | "DONE";
+	state: "ACTIVE" | "DONE" | "ERROR" | (string & Record<never, never>);
 	step_type: string;
 	tool_name?: string;
 	text_delta?: string;
@@ -98,6 +99,7 @@ export interface AgyRunDetails {
 	durationSeconds: number;
 	numTurns: number;
 	progress: AgyRunProgress;
+	trace?: TraceSnapshot;
 	softDeniedNotices: string[];
 	stderrTail: string[];
 	resolvedModel: string;

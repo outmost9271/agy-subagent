@@ -3,6 +3,12 @@
 Tutte le modifiche notevoli dell'estensione `antigravity` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.4.0] — Inspect live runs
+
+- Expand `agy_run` during execution to see the full task and a bounded live tool trace.
+- Keep the trace after success or execution failure, and save streamed events to a private local log.
+- Respect `streaming.showToolOutput: false` by skipping trace and event capture.
+
 ## [0.3.0] — Fase 7: feedback dal primo utilizzo
 
 ### Packaging
