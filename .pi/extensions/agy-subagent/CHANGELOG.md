@@ -3,6 +3,12 @@
 Tutte le modifiche notevoli dell'estensione `antigravity` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.5.0] — Compact live operations
+
+- Merge running and finished events into one row per operation, with a short target and visible failures.
+- Show the latest operations during a run without repeating successful output; retain the private raw event log for details.
+- Keep old session results readable and keep expanded operation summaries after completion.
+
 ## [0.4.0] — Inspect live runs
 
 - Expand `agy_run` during execution to see the full task and a bounded live tool trace.

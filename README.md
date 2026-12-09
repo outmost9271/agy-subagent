@@ -15,7 +15,7 @@ autonomously, streaming progress back into pi's TUI, then returns a structured f
 ```bash
 # If you already use the original release, remove it to avoid duplicate tool names.
 pi remove npm:pi-agy-subagent@0.3.0
-pi install git:github.com/outmost9271/pi-agy-subagent-live@v0.4.0
+pi install git:github.com/outmost9271/pi-agy-subagent-live@v0.5.0
 ```
 
 Requirements: `agy` on PATH (or `AGY_BIN` env var) and an authenticated session
@@ -23,17 +23,25 @@ Requirements: `agy` on PATH (or `AGY_BIN` env var) and an authenticated session
 
 ## Inspect a live run
 
-- Collapsed: `agy_run` shows a task preview and the latest progress line.
-- Expanded (Pi's tool-expand shortcut, `Ctrl+O` by default): shows the full task as sent by Pi,
-  followed by recent operations, including reported tool parameters, output and errors.
-  The same view stays available when the run completes or reports an execution error.
-- The inline trace keeps up to 80 lines and 12,000 characters. The expanded view links to a local
-  `events.jsonl` file with the parsed `agy` stdout events, up to 64 MiB per run. The log is not a record
-  of anything the CLI did not emit (including stderr and any output already clipped by the CLI).
-- The log is created in a private temporary directory with a user-only file on POSIX. Tool arguments
-  and outputs may contain sensitive workspace data. Pi session details also retain the bounded inline
-  operation trace and log path. Delete the temporary log when no longer needed, and set
-  `streaming.showToolOutput: false` in `.pi/antigravity.json` to skip both the trace and the local log.
+- Collapsed: `agy_run` shows a compact one-line header and live status (current step/tool, completed and
+  failed counts, tokens, elapsed time). After completion it shows the summary, workspace diffstat, and a
+  one-line response preview.
+- Expanded (Pi's tool-expand shortcut, `Ctrl+O` by default):
+  - **Task**: shown in a bounded preview (up to 6 lines / 480 chars) only when the prompt is longer or
+    multi-line, keeping operations immediately visible.
+  - **Operations**: deduplicated per-step timeline (`✓` done, `▸` running, `✗` failed) with short,
+    width-bounded target summaries (commands, cwd-relative paths with line ranges, search queries) and
+    durations. Successful steps omit raw output text to stay compact on 80-column terminals, while failed
+    steps surface their error reason underneath. Shows a short recent window (last 10 steps) while running
+    and up to 30 steps after completion or failure.
+  - **Raw log**: links to a private local `events.jsonl` file with the full parsed `agy` stdout events
+    (up to 64 MiB per run) for inspecting raw parameters or untruncated tool outputs. The log is not a
+    record of anything the CLI did not emit (including stderr and any output already clipped by the CLI).
+- The log is created in a private temporary directory with a user-only file (`0600`) on POSIX and is never
+  uploaded. Tool arguments and outputs may contain sensitive workspace data; Pi session details also retain
+  the bounded step timeline and log path (older v0.4.0/v0.3.0 session entries remain readable). Delete the
+  temporary log when no longer needed, and set `streaming.showToolOutput: false` in `.pi/antigravity.json`
+  to skip both the operation timeline and the local log.
 
 ## Tools
 

@@ -8,11 +8,15 @@ import {
 	formatRunHeader,
 	formatRunSummary,
 	formatTokens,
+	renderRunCall,
+	renderRunResult,
+	type RenderTheme,
 	RunProgressReporter,
 	truncateOneline,
 } from "../.pi/extensions/agy-subagent/lib/render.js";
+import { displayWidth, type TraceSnapshot } from "../.pi/extensions/agy-subagent/lib/trace.js";
 import { describeStep } from "../.pi/extensions/agy-subagent/lib/utils.js";
-import type { AgyStepUpdate } from "../.pi/extensions/agy-subagent/lib/types.js";
+import type { AgyRunDetails, AgyStepUpdate } from "../.pi/extensions/agy-subagent/lib/types.js";
 
 function step(partial: Partial<AgyStepUpdate>): AgyStepUpdate {
 	return { conversation_id: "c", step_index: 1, state: "ACTIVE", step_type: "tool", ...partial };
@@ -352,5 +356,361 @@ describe("RunProgressReporter (fake clock)", () => {
 			}),
 		});
 		expect(reporter.snapshot()).toEqual({ stepsDone: 1, tokensIn: 100, tokensOut: 10 });
+	});
+
+	it("liveSnapshot exposes current active tool, tokens and elapsed seconds", () => {
+		const { reporter, advance } = makeReporter(() => {});
+		reporter.onEvent(activeEvent(2));
+		advance(5_000);
+		expect(reporter.liveSnapshot()).toEqual({
+			stepIndex: 2,
+			doneSteps: 0,
+			activeTool: "edit",
+			tokensIn: 0,
+			tokensOut: 0,
+			charsGenerated: 0,
+			elapsedSeconds: 5,
+		});
+	});
+});
+
+const PLAIN_THEME: RenderTheme = {
+	fg: (_color, text) => text,
+	bold: (text) => text,
+};
+
+describe("renderRunCall", () => {
+	it("shows a compact 1-line header when collapsed and does not duplicate short prompts when expanded", () => {
+		const collapsed = renderRunCall({ prompt: "fix tests", model: "m1" }, false, PLAIN_THEME);
+		expect(collapsed).toBe('agy_run "fix tests" · model=m1');
+
+		const expandedShort = renderRunCall({ prompt: "fix tests", model: "m1" }, true, PLAIN_THEME);
+		expect(expandedShort).toBe('agy_run "fix tests" · model=m1');
+	});
+
+	it("shows a bounded Task block for long/multiline prompts and strips terminal escapes", () => {
+		const longPrompt = Array.from({ length: 12 }, (_, i) => `\x1b[31mline ${i + 1}\x1b[0m`).join("\n");
+		const out = renderRunCall({ prompt: longPrompt }, true, PLAIN_THEME);
+		expect(out).toContain("Task:");
+		expect(out).toContain("  line 1");
+		expect(out).toContain("  line 6");
+		expect(out).not.toContain("  line 7");
+		expect(out).toContain("+6 more line(s)");
+		expect(out).not.toContain("\x1b");
+	});
+});
+
+describe("renderRunResult", () => {
+	const structuredTrace: TraceSnapshot = {
+		version: 2,
+		steps: [
+			{ index: 0, state: "DONE", name: "read_file", stepType: "tool", target: "lib/trace.ts", durationSeconds: 0.4 },
+			{
+				index: 1,
+				state: "ERROR",
+				name: "run_command",
+				stepType: "tool",
+				target: "npm test",
+				durationSeconds: 2.1,
+				error: "1 test failed",
+			},
+			{ index: 2, state: "ACTIVE", name: "edit_file", stepType: "tool", target: "lib/render.ts" },
+		],
+		totalSteps: 3,
+		omittedSteps: 0,
+		failedSteps: 1,
+		omitted: false,
+		path: "/tmp/pi-agy-trace-123/events.jsonl",
+	};
+
+	it("renders live partial runs cleanly in collapsed and expanded modes", () => {
+		const details = {
+			trace: structuredTrace,
+			live: {
+				stepIndex: 2,
+				doneSteps: 1,
+				activeTool: "edit_file",
+				tokensIn: 3200,
+				tokensOut: 400,
+				charsGenerated: 0,
+				elapsedSeconds: 18,
+			},
+		};
+
+		const collapsed = renderRunResult(
+			{ content: [{ type: "text", text: "[agy] running" }], details, expanded: false, isPartial: true, isError: false },
+			PLAIN_THEME,
+		);
+		expect(collapsed).toBe("▸ #3 edit_file lib/render.ts · 1 done · 1 failed · 3.2k in/400 out · 18s");
+
+		const expanded = renderRunResult(
+			{ content: [{ type: "text", text: "[agy] running" }], details, expanded: true, isPartial: true, isError: false },
+			PLAIN_THEME,
+		);
+		expect(expanded).toContain("▸ running… · 1 done · 1 failed · 3.2k in/400 out · 18s");
+		expect(expanded).toContain("Operations (3) · 1 failed:");
+		expect(expanded).toContain("✓ #1 read_file lib/trace.ts (0.4s)");
+		expect(expanded).toContain("✗ #2 run_command npm test (2.1s)");
+		expect(expanded).toContain("↳ Error: 1 test failed");
+		expect(expanded).toContain("▸ #3 edit_file lib/render.ts running…");
+		expect(expanded).toContain("Raw log: /tmp/pi-agy-trace-123/events.jsonl");
+	});
+
+	it("keeps operation rows compact for 80-col terminals, omits output on DONE rows, and keeps failure reasons", () => {
+		const trace: TraceSnapshot = {
+			version: 2,
+			steps: [
+				{
+					index: 0,
+					state: "DONE",
+					name: "run_command",
+					stepType: "tool",
+					target: "npm run very-long-script-name --with-many-flags-and-arguments-that-would-wrap",
+					outputPreview: "SHOULD_NOT_APPEAR_IN_DONE_ROW verbose stdout",
+					outputLines: 80,
+					durationSeconds: 1.8,
+				},
+				{
+					index: 1,
+					state: "DONE",
+					name: "read_file",
+					stepType: "tool",
+					target: "文档目录/非常长的中文文件路径/用来验证窄终端下不会换行折行.ts",
+					outputPreview: "SHOULD_NOT_APPEAR_EITHER",
+					outputLines: 200,
+					durationSeconds: 0.2,
+				},
+				{
+					index: 2,
+					state: "ERROR",
+					name: "run_command",
+					stepType: "tool",
+					target: "npm test",
+					outputPreview: "AssertionError: expected 1 to be 2",
+					durationSeconds: 3.0,
+				},
+			],
+			totalSteps: 3,
+			omittedSteps: 0,
+			failedSteps: 1,
+			omitted: true,
+			path: "/tmp/trace/events.jsonl",
+			warning: "The local event log reached its size limit; later events were not saved.",
+		};
+
+		const expanded = renderRunResult(
+			{
+				content: [{ type: "text", text: "running" }],
+				details: { trace },
+				expanded: true,
+				isPartial: true,
+				isError: false,
+			},
+			PLAIN_THEME,
+		);
+
+		// Success rows do not repeat tool output text.
+		expect(expanded).not.toContain("SHOULD_NOT_APPEAR_IN_DONE_ROW");
+		expect(expanded).not.toContain("SHOULD_NOT_APPEAR_EITHER");
+		// Failed step without structured error still surfaces its output reason.
+		expect(expanded).toContain("↳ Output: AssertionError: expected 1 to be 2");
+		expect(expanded).toContain("Raw log (full details): /tmp/trace/events.jsonl");
+		expect(expanded).toContain("⚠ The local event log reached its size limit");
+
+		// Step header rows fit cleanly within an 80-column terminal (ASCII and CJK).
+		const stepRows = expanded.split("\n").filter((l) => /^\s+[✓✗▸] #\d+/.test(l));
+		expect(stepRows).toHaveLength(3);
+		for (const row of stepRows) {
+			expect(displayWidth(row)).toBeLessThanOrEqual(80);
+		}
+	});
+
+	it("uses a shorter recent window while running and shows more steps once completed", () => {
+		const steps = Array.from({ length: 15 }, (_, i) => ({
+			index: i,
+			state: i === 2 ? ("ERROR" as const) : i === 14 ? ("ACTIVE" as const) : ("DONE" as const),
+			name: "run_command",
+			stepType: "tool",
+			target: `step-cmd-${i + 1}`,
+			...(i === 2 ? { error: "early failure" } : {}),
+		}));
+		const trace: TraceSnapshot = {
+			version: 2,
+			steps,
+			totalSteps: 15,
+			omittedSteps: 0,
+			failedSteps: 1,
+			omitted: false,
+			path: "/tmp/trace/events.jsonl",
+		};
+
+		const liveExpanded = renderRunResult(
+			{
+				content: [{ type: "text", text: "running" }],
+				details: { trace },
+				expanded: true,
+				isPartial: true,
+				isError: false,
+			},
+			PLAIN_THEME,
+		);
+		expect(liveExpanded).toContain("Operations (last 10 of 15) · 1 failed:");
+		expect(liveExpanded).toContain("… 5 earlier step(s) omitted");
+		expect(liveExpanded).not.toContain("#5 run_command");
+		expect(liveExpanded).toContain("#6 run_command");
+		expect(liveExpanded).toContain("▸ #15 run_command step-cmd-15 running…");
+
+		const doneDetails: AgyRunDetails = {
+			conversationId: "conv-15",
+			status: "SUCCESS",
+			response: "Finished.",
+			cwd: "/repo",
+			durationSeconds: 30,
+			numTurns: 2,
+			progress: { stepsDone: 14, tokensIn: 1000, tokensOut: 200 },
+			trace: {
+				...trace,
+				steps: steps.map((s) => (s.state === "ACTIVE" ? { ...s, state: "DONE" as const } : s)),
+			},
+			softDeniedNotices: [],
+			stderrTail: [],
+			resolvedModel: "m1",
+			gitRepo: false,
+		};
+		const completedExpanded = renderRunResult(
+			{ content: [], details: doneDetails, expanded: true, isPartial: false, isError: false },
+			PLAIN_THEME,
+		);
+		expect(completedExpanded).toContain("Operations (15) · 1 failed:");
+		expect(completedExpanded).toContain("✓ #1 run_command step-cmd-1");
+		expect(completedExpanded).toContain("✗ #3 run_command step-cmd-3");
+		expect(completedExpanded).toContain("↳ Error: early failure");
+		expect(completedExpanded).toContain("✓ #15 run_command step-cmd-15");
+	});
+
+	it("renders failed runs with the error and preserved operation trace when expanded", () => {
+		const details = { trace: structuredTrace, failure: true };
+		const collapsed = renderRunResult(
+			{
+				content: [{ type: "text", text: "\x1b[31magy run timed out\x1b[0m\ndetails" }],
+				details,
+				expanded: false,
+				isPartial: false,
+				isError: true,
+			},
+			PLAIN_THEME,
+		);
+		expect(collapsed).toBe("✗ agy run timed out details");
+
+		const expanded = renderRunResult(
+			{
+				content: [{ type: "text", text: "\x1b[31magy run timed out\x1b[0m\ndetails" }],
+				details,
+				expanded: true,
+				isPartial: false,
+				isError: true,
+			},
+			PLAIN_THEME,
+		);
+		expect(expanded).toContain("✗ agy run timed out\ndetails");
+		expect(expanded).toContain("Operations (3) · 1 failed:");
+		expect(expanded).toContain("Raw log: /tmp/pi-agy-trace-123/events.jsonl");
+		expect(expanded).not.toContain("\x1b");
+	});
+
+	it("renders completed runs with workspace diffstat, trace, bounded response and notices", () => {
+		const details: AgyRunDetails = {
+			conversationId: "conv-1",
+			status: "SUCCESS",
+			response: Array.from({ length: 140 }, (_, i) => `resp-line-${i + 1}`).join("\n"),
+			cwd: "/repo",
+			durationSeconds: 12,
+			numTurns: 2,
+			progress: { stepsDone: 3, tokensIn: 1200, tokensOut: 300 },
+			trace: {
+				version: 2,
+				steps: [{ index: 0, state: "DONE", name: "edit_file", stepType: "tool", target: "a.ts" }],
+				totalSteps: 1,
+				omittedSteps: 0,
+				failedSteps: 0,
+				omitted: false,
+				path: "/tmp/trace/events.jsonl",
+			},
+			softDeniedNotices: ["permission denied for \x1b[31mrm\x1b[0m"],
+			stderrTail: ["warn line"],
+			resolvedModel: "m1",
+			gitRepo: true,
+			workspaceChanges: { changed: 2, insertions: 10, deletions: 3, files: ["a.ts", "b.ts"] },
+			fullOutputPath: "/tmp/full-output.txt",
+		};
+
+		const collapsed = renderRunResult(
+			{ content: [], details, expanded: false, isPartial: false, isError: false },
+			PLAIN_THEME,
+		);
+		expect(collapsed).toContain("✓ SUCCESS · 2 turn(s) · 12s · 1.2k in/300 out · conv conv-1");
+		expect(collapsed).toContain("↯ workspace: 2 file(s) changed, +10 -3 (a.ts, b.ts)");
+		expect(collapsed).toContain("resp-line-1");
+
+		const expanded = renderRunResult(
+			{ content: [], details, expanded: true, isPartial: false, isError: false },
+			PLAIN_THEME,
+		);
+		expect(expanded).toContain("Operations (1):");
+		expect(expanded).toContain("✓ #1 edit_file a.ts");
+		expect(expanded).toContain("Response:");
+		expect(expanded).toContain("resp-line-120");
+		expect(expanded).not.toContain("resp-line-121");
+		expect(expanded).toContain("response truncated in view; see full output: /tmp/full-output.txt");
+		expect(expanded).toContain("Permission notices:");
+		expect(expanded).toContain("⚠ permission denied for rm");
+		expect(expanded).toContain("Diagnostics:");
+		expect(expanded).not.toContain("\x1b");
+	});
+
+	it("remains compatible with legacy v0.4.0 line traces and v0.3.0 sessions without trace", () => {
+		const baseDetails: AgyRunDetails = {
+			conversationId: "old-conv",
+			status: "SUCCESS",
+			response: "Done.",
+			cwd: "/repo",
+			durationSeconds: 5,
+			numTurns: 1,
+			progress: { stepsDone: 1, tokensIn: 100, tokensOut: 20 },
+			softDeniedNotices: [],
+			stderrTail: [],
+			resolvedModel: "m1",
+			gitRepo: false,
+		};
+
+		const v030 = renderRunResult(
+			{ content: [], details: baseDetails, expanded: true, isPartial: false, isError: false },
+			PLAIN_THEME,
+		);
+		expect(v030).toContain("✓ SUCCESS");
+		expect(v030).toContain("Response:\nDone.");
+		expect(v030).not.toContain("Operations");
+
+		const v040 = renderRunResult(
+			{
+				content: [],
+				details: {
+					...baseDetails,
+					trace: {
+						lines: ["[1] DONE · run_command", "  Output: \x1b[32mok\x1b[0m"],
+						omitted: false,
+						path: "/tmp/old/events.jsonl",
+					},
+				},
+				expanded: true,
+				isPartial: false,
+				isError: false,
+			},
+			PLAIN_THEME,
+		);
+		expect(v040).toContain("Operation trace (legacy):");
+		expect(v040).toContain("[1] DONE · run_command");
+		expect(v040).toContain("Raw log: /tmp/old/events.jsonl");
+		expect(v040).not.toContain("\x1b");
 	});
 });

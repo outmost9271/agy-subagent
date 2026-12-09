@@ -33,8 +33,8 @@ import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import { CwdLock } from "./lib/parallelism.js";
 import { shapeResponse, type OutputMode } from "./lib/output.js";
 import { formatWorkspaceNotice, snapshotWorkspace, type WorkspaceSnapshot } from "./lib/workspace.js";
-import { formatRunHeader, formatRunSummary, RunProgressReporter, truncateOneline } from "./lib/render.js";
-import { displayText, formatTrace, RunTrace, type TraceSnapshot } from "./lib/trace.js";
+import { renderRunCall, renderRunResult, RunProgressReporter } from "./lib/render.js";
+import { RunTrace } from "./lib/trace.js";
 import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
 import { resolveCwd, toPiUsage } from "./lib/utils.js";
 import {
@@ -213,13 +213,16 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			// workspace): fail fast (default) or queue, per project config.
 			const releaseLock = await cwdLock.acquire(cwd, cfg.parallelism.sameCwd, signal);
 
-			const trace = new RunTrace({ showToolOutput: cfg.streaming.showToolOutput });
+			const trace = new RunTrace({ showToolOutput: cfg.streaming.showToolOutput, cwd });
 			// Live progress: DONE steps always emit, ACTIVE/delta steps are throttled,
 			// and a heartbeat guarantees feedback even when agy is silent inside a
 			// long single step (e.g. one huge agent_response).
 			const reporter = new RunProgressReporter({
 				emit: (text) => {
-					onUpdate?.({ content: [{ type: "text", text }], details: { trace: trace.snapshot() } });
+					onUpdate?.({
+						content: [{ type: "text", text }],
+						details: { trace: trace.snapshot(), live: reporter.liveSnapshot() },
+					});
 				},
 				throttleMs: cfg.streaming.stepThrottleMs,
 				heartbeatMs: cfg.streaming.heartbeatMs,
@@ -354,104 +357,37 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 
 		renderCall(args, theme, context) {
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			let content = theme.fg("toolTitle", theme.bold("agy_run "));
-			content += theme.fg(
-				"dim",
-				formatRunHeader({
-					prompt: args.prompt,
-					cwd: args.cwd,
-					model: args.model,
-					effort: args.effort,
-					mode: args.mode,
-					agent: args.agent,
-				}),
+			text.setText(
+				renderRunCall(
+					{
+						prompt: args.prompt,
+						cwd: args.cwd,
+						model: args.model,
+						effort: args.effort,
+						mode: args.mode,
+						agent: args.agent,
+					},
+					context.expanded,
+					theme,
+				),
 			);
-			if (context.expanded && typeof args.prompt === "string") {
-				content += `\n${theme.fg("dim", "Task:")}\n${displayText(args.prompt)}`;
-			}
-			text.setText(content);
 			return text;
 		},
 
 		renderResult(result, { expanded, isPartial }, theme, context) {
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			const d = result.details as AgyRunDetails | undefined;
-			const trace = expanded ? formatTrace((result.details as { trace?: TraceSnapshot } | undefined)?.trace) : "";
-
-			if (isPartial) {
-				const last = [...result.content].reverse().find((c) => c.type === "text");
-				const status = last ? truncateOneline(displayText(last.text), 160) : "running…";
-				text.setText(theme.fg("muted", status) + (trace ? `\n${theme.fg("toolOutput", trace)}` : ""));
-				return text;
-			}
-
-			if (context.isError || !d?.progress) {
-				const first = result.content.find((c) => c.type === "text");
-				const error = displayText(first?.text ?? "agy_run failed");
-				const message = expanded ? error : truncateOneline(error, 200);
-				text.setText(theme.fg("error", `✗ ${message}`) + (trace ? `\n${theme.fg("toolOutput", trace)}` : ""));
-				return text;
-			}
-
-			const ok = isSuccessfulStatus(d.status);
-			const head = `${ok ? "✓" : "✗"} ${formatRunSummary({
-				status: d.status,
-				conversationId: d.conversationId,
-				numTurns: d.numTurns,
-				durationSeconds: d.durationSeconds,
-				tokensIn: d.progress.tokensIn,
-				tokensOut: d.progress.tokensOut,
-			})}`;
-			const lines: string[] = [theme.fg(ok ? "success" : "error", head)];
-
-			// Workspace diffstat (when cwd is a git repo and files changed).
-			const ws = d.workspaceChanges;
-			if (ws && ws.changed > 0) {
-				let wsLine = theme.fg(
-					"accent",
-					`↯ workspace: ${ws.changed} file(s) changed, +${ws.insertions} -${ws.deletions}`,
-				);
-				if (!expanded && ws.files.length) {
-					wsLine += theme.fg("dim", ` (${truncateOneline(ws.files.join(", "), 80)})`);
-				}
-				lines.push(wsLine);
-				if (expanded) {
-					for (const f of ws.files.slice(0, 10)) {
-						lines.push(theme.fg("dim", `  ${f}`));
-					}
-					if (ws.files.length > 10) {
-						lines.push(theme.fg("dim", `  … +${ws.files.length - 10} more`));
-					}
-				}
-			}
-
-			if (trace) lines.push("", theme.fg("toolOutput", trace));
-			const response = d.response;
-			if (response) {
-				lines.push("");
-				if (expanded) {
-					lines.push(theme.fg("toolOutput", response));
-				} else {
-					lines.push(theme.fg("dim", truncateOneline(response, 160)));
-				}
-			}
-			if (expanded && d.softDeniedNotices.length) {
-				lines.push("");
-				for (const n of d.softDeniedNotices) {
-					lines.push(theme.fg("warning", `⚠ ${truncateOneline(n, 160)}`));
-				}
-			}
-			if (expanded && d.fullOutputPath) {
-				lines.push("");
-				lines.push(theme.fg("dim", `full output: ${d.fullOutputPath}`));
-			}
-			if (expanded && d.stderrTail.length) {
-				lines.push("");
-				for (const l of d.stderrTail) {
-					lines.push(theme.fg("dim", l));
-				}
-			}
-			text.setText(lines.join("\n"));
+			text.setText(
+				renderRunResult(
+					{
+						content: result.content,
+						details: result.details,
+						expanded,
+						isPartial,
+						isError: context.isError,
+					},
+					theme,
+				),
+			);
 			return text;
 		},
 	});
