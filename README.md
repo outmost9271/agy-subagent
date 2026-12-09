@@ -13,7 +13,7 @@ autonomously, streaming progress back into pi's TUI, then returns a structured f
 ## Install
 
 ```bash
-pi install git:github.com/outmost9271/agy-subagent@v0.6.4
+pi install git:github.com/outmost9271/agy-subagent@v0.6.5
 ```
 
 If you already have this fork installed under its former name, or have the upstream

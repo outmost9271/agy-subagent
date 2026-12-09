@@ -3,6 +3,10 @@
 Tutte le modifiche notevoli dell'estensione `agy-subagent` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.6.5] — Weekly quota badges first
+
+- Show the weekly badge before the five-hour badge within each AGY quota pool, with G still before 3P.
+
 ## [0.6.4] — AGY quota provider
 
 - Publish per-session AGY quota badges to the shared `pi-footer` renderer in TUI mode.

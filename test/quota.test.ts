@@ -138,7 +138,7 @@ describe("AGY quota TUI provider", () => {
 		const run = quota.trackRun();
 		run?.onInit("/actual", "claude-sonnet-test");
 		run?.onSuccess("/actual", "gemini-pinned", tokens);
-		expect(text()).toEqual([["[AGY-3P 5h ⋯]", "[AGY-3P 7d ⋯]"]]);
+		expect(text()).toEqual([["[AGY-3P 7d ⋯]", "[AGY-3P 5h ⋯]"]]);
 		quota.trackRun()?.onInit("/another", "gemini-orchestrator-test");
 		quota.trackRun()?.onSuccess("/third", "gpt-test", tokens);
 		expect(query).toHaveBeenCalledExactlyOnceWith("/actual", expect.any(AbortSignal));
@@ -149,11 +149,11 @@ describe("AGY quota TUI provider", () => {
 			groups: [
 				{
 					badges: [
-						[{ text: "[AGY-G 5h 80% 1h40m]", fg: "#94b8c4" }],
 						[{ text: "[AGY-G 7d 85% 6d14h]", fg: "#94b8c4" }],
+						[{ text: "[AGY-G 5h 80% 1h40m]", fg: "#94b8c4" }],
 					],
 				},
-				{ badges: [[{ text: "[AGY-3P 5h 0% —]", fg: "#94b8c4" }], [{ text: "[AGY-3P 7d 100% —]", fg: "#94b8c4" }]] },
+				{ badges: [[{ text: "[AGY-3P 7d 100% —]", fg: "#94b8c4" }], [{ text: "[AGY-3P 5h 0% —]", fg: "#94b8c4" }]] },
 			],
 		});
 		const count = updates.length;
@@ -163,7 +163,7 @@ describe("AGY quota TUI provider", () => {
 		expect(query).toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(query).toHaveBeenCalledTimes(2);
-		expect(text()?.[0]?.[0]).toBe("[AGY-G 5h 80% 1h39m]");
+		expect(text()?.[0]?.[1]).toBe("[AGY-G 5h 80% 1h39m]");
 		stop();
 	});
 
@@ -176,9 +176,9 @@ describe("AGY quota TUI provider", () => {
 		query.mockResolvedValueOnce(buckets).mockReturnValueOnce(pending.promise);
 		quota.trackRun()?.onSuccess("/resolved-pin", "gpt-test", tokens);
 		await vi.advanceTimersByTimeAsync(0);
-		expect(text()).toEqual([["[AGY-3P 5h 42% 1m]", "[AGY-3P 7d —]"]]);
+		expect(text()).toEqual([["[AGY-3P 7d —]", "[AGY-3P 5h 42% 1m]"]]);
 		await vi.advanceTimersByTimeAsync(3000);
-		expect(text()).toEqual([["[AGY-3P 5h 42% 0m]", "[AGY-3P 7d —]"]]);
+		expect(text()).toEqual([["[AGY-3P 7d —]", "[AGY-3P 5h 42% 0m]"]]);
 		expect(query).toHaveBeenCalledTimes(2);
 		pending.resolve(buckets);
 		await vi.advanceTimersByTimeAsync(5000);
@@ -197,11 +197,11 @@ describe("AGY quota TUI provider", () => {
 			.mockRejectedValueOnce(new Error());
 		quota.trackRun()?.onInit("/actual", "gemini-test");
 		await vi.advanceTimersByTimeAsync(60_000);
-		expect(text()?.[0]?.[0]).toBe("[AGY-G 5h ?]");
+		expect(text()?.[0]?.[1]).toBe("[AGY-G 5h ?]");
 		await vi.advanceTimersByTimeAsync(74_000);
 		expect(query).toHaveBeenCalledTimes(2);
 		await vi.advanceTimersByTimeAsync(1000);
-		expect(text()?.[0]?.[0]).toBe("[AGY-G 5h ?]");
+		expect(text()?.[0]?.[1]).toBe("[AGY-G 5h ?]");
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(query).toHaveBeenCalledTimes(3);
 		retry.reject();
@@ -218,7 +218,7 @@ describe("AGY quota TUI provider", () => {
 		query.mockResolvedValueOnce(fixtureBuckets()).mockReturnValueOnce(retry.promise);
 		quota.trackRun()?.onInit("/actual", "gemini-test");
 		await vi.advanceTimersByTimeAsync(91_000);
-		expect(text()?.[0]?.[0]).toMatch(/^\[AGY-G 5h ~80% /);
+		expect(text()?.[0]?.[1]).toMatch(/^\[AGY-G 5h ~80% /);
 		stop();
 	});
 
@@ -227,7 +227,7 @@ describe("AGY quota TUI provider", () => {
 		query.mockRejectedValueOnce(new Error());
 		quota.trackRun()?.onInit("/actual", "gemini-test");
 		await vi.advanceTimersByTimeAsync(0);
-		expect(text()).toEqual([["[AGY-G 5h ?]", "[AGY-G 7d ?]"]]);
+		expect(text()).toEqual([["[AGY-G 7d ?]", "[AGY-G 5h ?]"]]);
 		stop();
 	});
 

@@ -4,10 +4,10 @@ import { agyBinary } from "./process.js";
 import type { AgyUsage } from "./types.js";
 
 const POOLS = [
-	{ label: "G", ids: ["gemini-5h", "gemini-weekly"] },
-	{ label: "3P", ids: ["3p-5h", "3p-weekly"] },
+	{ label: "G", ids: ["gemini-weekly", "gemini-5h"] },
+	{ label: "3P", ids: ["3p-weekly", "3p-5h"] },
 ] as const;
-const WINDOWS = ["5h", "7d"] as const;
+const WINDOWS = ["7d", "5h"] as const;
 const CADENCE_MS = 60_000;
 const STALE_AFTER_MS = 90_000;
 const MAX_BACKOFF_MS = 15 * 60_000;
