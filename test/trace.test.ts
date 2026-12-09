@@ -87,14 +87,23 @@ describe("extractToolTarget", () => {
 		expect(extractToolTarget({ foo: "bar", count: 3 })).toBe("foo=bar, count=3");
 	});
 
-	it("bounds long ASCII and CJK targets to keep terminal rows narrow", () => {
-		const longCmd = extractToolTarget({ CommandLine: `npm run ${"very-long-arg-".repeat(10)}` });
-		expect(longCmd).toBeDefined();
-		expect(displayWidth(longCmd!)).toBeLessThanOrEqual(44);
+	it("preserves wide targets for wide terminals while bounding oversized ASCII and CJK inputs", () => {
+		const wideCmd = extractToolTarget({
+			CommandLine: "npm run very-long-script-name --with-many-flags-and-arguments-that-fits-wide-terminals",
+		});
+		expect(wideCmd).toBe("npm run very-long-script-name --with-many-flags-and-arguments-that-fits-wide-terminals");
 
-		const longCjk = extractToolTarget({ Query: "这是一个非常非常长的中文检索关键词用于验证窄终端列宽控制" });
+		const hugeCmd = extractToolTarget({ CommandLine: `npm run ${"very-long-arg-".repeat(30)}` });
+		expect(hugeCmd).toBeDefined();
+		expect(displayWidth(hugeCmd!)).toBeLessThanOrEqual(240);
+		expect(hugeCmd!.endsWith("…")).toBe(true);
+
+		const longCjk = extractToolTarget({
+			Query: "这是一个非常非常长的中文检索关键词用于验证宽终端下保留更多内容同时仍有安全上限".repeat(3),
+		});
 		expect(longCjk).toBeDefined();
-		expect(displayWidth(longCjk!)).toBeLessThanOrEqual(44);
+		expect(displayWidth(longCjk!)).toBeGreaterThan(44);
+		expect(displayWidth(longCjk!)).toBeLessThanOrEqual(240);
 	});
 });
 

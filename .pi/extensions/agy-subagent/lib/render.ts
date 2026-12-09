@@ -1,9 +1,6 @@
 /**
- * Pure formatting helpers for agy_run live progress and TUI rendering.
- *
- * Strings in, strings out: no pi/tui imports here, so everything is
- * unit-testable. The Component wiring (renderCall/renderResult) lives in
- * index.ts.
+ * Formatting helpers and width-aware TUI component for agy_run live progress
+ * and result rendering.
  *
  * Assumption: `step_update.usage` reports per-step deltas, so cumulative
  * totals are obtained by summing DONE steps only (ACTIVE events are ignored
@@ -11,6 +8,12 @@
  * `result.usage` at the end of the run.
  */
 
+import {
+	truncateToWidth as piTruncateToWidth,
+	visibleWidth,
+	wrapTextWithAnsi,
+	type Component,
+} from "@earendil-works/pi-tui";
 import {
 	displayText,
 	formatStepDuration,
@@ -29,15 +32,15 @@ export const ACTIVE_THROTTLE_MS = 500;
 /** Max characters of a tool output preview on DONE steps. */
 export const OUTPUT_PREVIEW_CHARS = 200;
 
-const MAX_TASK_LINES = 6;
-const MAX_TASK_CHARS = 480;
 const MAX_RESPONSE_LINES = 120;
 const MAX_RESPONSE_CHARS = 16_000;
 const MAX_LEGACY_TRACE_LINES = 40;
 const LIVE_VISIBLE_STEPS = 10;
 const MAX_ROW_NAME_COLS = 24;
-const MAX_ROW_TARGET_COLS = 44;
-const MAX_ROW_ERROR_COLS = 72;
+const DEFAULT_RENDER_WIDTH = 80;
+const WIDE_PREVIEW_MIN_WIDTH = 100;
+const MIN_OUTPUT_PREVIEW_COLS = 16;
+const TARGET_SHARE_WITH_PREVIEW = 0.62;
 
 export interface RunProgress {
 	/** Epoch ms when the run started. */
@@ -159,6 +162,8 @@ export interface ReporterOptions {
 	heartbeatMs: number;
 	/** Toggle for the tool-output preview on DONE steps (passed to describeStep). */
 	showToolOutput?: boolean | undefined;
+	/** Optional 1s UI refresh hook (TUI only); does not alter emit/heartbeat silence tracking. */
+	onTick?: (() => void) | undefined;
 	/** Injectable clock (epoch ms) for tests; defaults to Date.now. */
 	now?: () => number;
 	/** Injectable interval scheduler for tests; defaults to setInterval/clearInterval. */
@@ -180,9 +185,11 @@ export class RunProgressReporter {
 	private readonly throttleMs: number;
 	private readonly heartbeatMs: number;
 	private readonly showToolOutput: boolean;
+	private readonly onTick: (() => void) | undefined;
 	private readonly now: () => number;
 	private readonly scheduleIntervalOverride: ReporterOptions["scheduleInterval"];
 	private lastSentAt: number;
+	private lastRenderedSecond = -1;
 	private stopInterval: (() => void) | undefined;
 
 	constructor(opts: ReporterOptions) {
@@ -191,6 +198,7 @@ export class RunProgressReporter {
 		this.throttleMs = opts.throttleMs;
 		this.heartbeatMs = opts.heartbeatMs;
 		this.showToolOutput = opts.showToolOutput ?? true;
+		this.onTick = opts.onTick;
 		this.now = opts.now ?? (() => Date.now());
 		this.scheduleIntervalOverride = opts.scheduleInterval;
 		// Start "expired" so the first ACTIVE/delta event emits immediately.
@@ -238,9 +246,23 @@ export class RunProgressReporter {
 
 	/** Called by the interval; public so tests can drive it with a fake clock. */
 	checkHeartbeat(): void {
-		if (this.now() - this.lastSentAt >= this.heartbeatMs) {
-			this.send(describeActiveStep(this.progress, this.now()));
+		const now = this.now();
+		if (now - this.lastSentAt >= this.heartbeatMs) {
+			this.send(describeActiveStep(this.progress, now));
+			return;
 		}
+		if (this.onTick) {
+			const elapsedSec = Math.max(0, Math.floor((now - this.progress.startedAt) / 1000));
+			if (elapsedSec !== this.lastRenderedSecond) {
+				this.lastRenderedSecond = elapsedSec;
+				this.onTick();
+			}
+		}
+	}
+
+	/** Current active-step status text for live UI tick updates. */
+	activeStatusText(): string {
+		return describeActiveStep(this.progress, this.now());
 	}
 
 	stopHeartbeat(): void {
@@ -271,7 +293,9 @@ export class RunProgressReporter {
 	}
 
 	private send(line: string): void {
-		this.lastSentAt = this.now();
+		const now = this.now();
+		this.lastSentAt = now;
+		this.lastRenderedSecond = Math.max(0, Math.floor((now - this.progress.startedAt) / 1000));
 		this.emit(line);
 	}
 }
@@ -285,15 +309,19 @@ export interface RunHeaderArgs {
 	agent?: string | undefined;
 }
 
-/** Compact one-line header for renderCall. */
-export function formatRunHeader(a: RunHeaderArgs): string {
-	const parts = [`"${truncateOneline(displayText(a.prompt), 80)}"`];
+function formatRunMeta(a: RunHeaderArgs): string[] {
+	const parts: string[] = [];
 	if (a.cwd) parts.push(displayText(a.cwd));
 	if (a.model) parts.push(`model=${displayText(a.model)}`);
 	if (a.effort) parts.push(`effort=${displayText(a.effort)}`);
 	if (a.mode) parts.push(`mode=${displayText(a.mode)}`);
 	if (a.agent) parts.push(`agent=${displayText(a.agent)}`);
-	return parts.join(" · ");
+	return parts;
+}
+
+/** Compact one-line header for renderCall. */
+export function formatRunHeader(a: RunHeaderArgs): string {
+	return [`"${truncateOneline(displayText(a.prompt), 80)}"`, ...formatRunMeta(a)].join(" · ");
 }
 
 export interface RunSummary {
@@ -354,34 +382,31 @@ function truncateMultiline(
 	return { text: kept.join("\n"), truncated, hiddenLines, totalChars };
 }
 
-/** Format agy_run call header (collapsed: 1 line; expanded: adds a bounded Task block when needed). */
+/** Format agy_run call header (collapsed: 1 line; expanded: full Task without repeating a truncated header summary). */
 export function renderRunCall(args: RunHeaderArgs, expanded: boolean, theme: RenderTheme): string {
-	let content = theme.fg("toolTitle", theme.bold("agy_run "));
-	content += theme.fg("dim", formatRunHeader(args));
+	const cleaned = typeof args.prompt === "string" ? displayText(args.prompt) : "";
+	const alreadyFullyInHeader = cleaned === truncateOneline(cleaned, 80);
+	const showTaskBlock = expanded && Boolean(cleaned) && !alreadyFullyInHeader;
 
-	if (expanded && typeof args.prompt === "string") {
-		const cleaned = displayText(args.prompt).trim();
-		const alreadyFullyInHeader = !cleaned.includes("\n") && cleaned.length <= 80;
-		if (cleaned && !alreadyFullyInHeader) {
-			const bounded = truncateMultiline(cleaned, MAX_TASK_LINES, MAX_TASK_CHARS);
-			const taskLines = bounded.text.split("\n").map((line) => `  ${line}`);
-			content += `\n${theme.fg("dim", "Task:")}\n${theme.fg("toolOutput", taskLines.join("\n"))}`;
-			if (bounded.truncated) {
-				const extra =
-					bounded.hiddenLines > 0
-						? `+${bounded.hiddenLines} more line(s), ${bounded.totalChars} chars total`
-						: `${bounded.totalChars} chars total`;
-				content += `\n${theme.fg("dim", `  … (${extra})`)}`;
-			}
-		}
+	if (!showTaskBlock) {
+		return theme.fg("toolTitle", theme.bold("agy_run ")) + theme.fg("dim", formatRunHeader(args));
 	}
+
+	const meta = formatRunMeta(args).join(" · ");
+	let content = meta
+		? theme.fg("toolTitle", theme.bold("agy_run ")) + theme.fg("dim", meta)
+		: theme.fg("toolTitle", theme.bold("agy_run"));
+	const taskLines = cleaned.split("\n").map((line) => `  ${line}`);
+	content += `\n${theme.fg("dim", "Task:")}\n${theme.fg("toolOutput", taskLines.join("\n"))}`;
 	return content;
 }
 
-function renderStepRow(step: TraceStep, theme: RenderTheme): string[] {
+function renderStepRow(step: TraceStep, theme: RenderTheme, width: number): string[] {
+	const safeWidth = Math.max(1, Math.floor(width));
 	const icon = stepIcon(step.state);
 	const label = `#${step.index + 1}`;
-	const name = truncateToWidth(step.name, MAX_ROW_NAME_COLS);
+	const maxNameCols = Math.min(MAX_ROW_NAME_COLS, Math.max(1, safeWidth - 16));
+	const name = truncateToWidth(step.name, maxNameCols);
 
 	let head: string;
 	if (step.state === "DONE") {
@@ -392,29 +417,106 @@ function renderStepRow(step: TraceStep, theme: RenderTheme): string[] {
 		head = `  ${theme.fg("accent", icon)} ${theme.fg("accent", label)} ${theme.fg("accent", theme.bold(name))}`;
 	}
 
-	const parts = [head];
-	if (step.target) {
-		parts.push(theme.fg("muted", truncateToWidth(step.target, MAX_ROW_TARGET_COLS)));
-	}
+	let tailText = "";
+	let tailStyled: string | undefined;
 	if (step.state === "ACTIVE") {
-		parts.push(theme.fg("accent", "running…"));
+		tailText = "running…";
+		tailStyled = theme.fg("accent", tailText);
 	} else if (step.durationSeconds !== undefined) {
-		parts.push(theme.fg("dim", `(${formatStepDuration(step.durationSeconds)})`));
+		tailText = `(${formatStepDuration(step.durationSeconds)})`;
+		tailStyled = theme.fg("dim", tailText);
 	}
 
-	const rows = [parts.join(" ")];
+	const headCols = visibleWidth(`  ${icon} ${label} ${name}`);
+	const tailCols = tailText ? 1 + visibleWidth(tailText) : 0;
+	const remaining = safeWidth - headCols - tailCols;
+
+	const cleanTarget = step.target ? displayText(step.target).replace(/\s+/g, " ").trim() : "";
+	const cleanPreview =
+		step.state === "DONE" && safeWidth >= WIDE_PREVIEW_MIN_WIDTH && step.outputPreview
+			? displayText(step.outputPreview).replace(/\s+/g, " ").trim()
+			: "";
+
+	let targetText = "";
+	let previewText = "";
+
+	if (cleanTarget && cleanPreview) {
+		const targetFullCols = visibleWidth(cleanTarget);
+		const previewFullCols = visibleWidth(cleanPreview);
+		const availableBoth = remaining - 4; // " " before target + " → " before preview
+		if (availableBoth >= MIN_OUTPUT_PREVIEW_COLS + 8) {
+			let targetBudget: number;
+			let previewBudget: number;
+			if (targetFullCols + previewFullCols <= availableBoth) {
+				targetBudget = targetFullCols;
+				previewBudget = previewFullCols;
+			} else {
+				const baseTarget = Math.max(8, Math.floor(availableBoth * TARGET_SHARE_WITH_PREVIEW));
+				const basePreview = availableBoth - baseTarget;
+				if (targetFullCols < baseTarget) {
+					targetBudget = targetFullCols;
+					previewBudget = availableBoth - targetBudget;
+				} else if (previewFullCols < basePreview) {
+					previewBudget = previewFullCols;
+					targetBudget = availableBoth - previewBudget;
+				} else {
+					targetBudget = baseTarget;
+					previewBudget = basePreview;
+				}
+			}
+			if (previewBudget >= MIN_OUTPUT_PREVIEW_COLS) {
+				targetText = truncateToWidth(cleanTarget, targetBudget);
+				previewText = truncateToWidth(cleanPreview, previewBudget);
+			} else if (remaining > 2) {
+				targetText = truncateToWidth(cleanTarget, remaining - 1);
+			}
+		} else if (remaining > 2) {
+			targetText = truncateToWidth(cleanTarget, remaining - 1);
+		}
+	} else if (cleanTarget) {
+		if (remaining > 2) {
+			targetText = truncateToWidth(cleanTarget, remaining - 1);
+		}
+	} else if (cleanPreview) {
+		const previewBudget = remaining - 3; // " → "
+		if (previewBudget >= MIN_OUTPUT_PREVIEW_COLS) {
+			previewText = truncateToWidth(cleanPreview, previewBudget);
+		}
+	}
+
+	const parts = [head];
+	if (targetText) {
+		parts.push(theme.fg("muted", targetText));
+	}
+	if (previewText) {
+		parts.push(`${theme.fg("dim", "→")} ${theme.fg("dim", previewText)}`);
+	}
+	if (tailStyled) {
+		parts.push(tailStyled);
+	}
+
+	let mainRow = parts.join(" ");
+	if (visibleWidth(mainRow) > safeWidth) {
+		mainRow = piTruncateToWidth(mainRow, safeWidth, "…");
+	}
+
+	const rows = [mainRow];
 	if (step.subagentSummary) {
-		rows.push(theme.fg("dim", `      ↳ ${truncateToWidth(step.subagentSummary, 56)}`));
+		const subBudget = Math.max(12, safeWidth - 8);
+		rows.push(theme.fg("dim", `      ↳ ${truncateToWidth(step.subagentSummary, subBudget)}`));
 	}
 	if (step.error) {
 		const errLines = displayText(step.error).split("\n");
 		for (let i = 0; i < errLines.length; i += 1) {
-			const errLine = truncateToWidth(errLines[i] ?? "", MAX_ROW_ERROR_COLS);
 			const prefix = i === 0 ? "      ↳ Error: " : "        ";
+			const errBudget = Math.max(12, safeWidth - visibleWidth(prefix));
+			const errLine = truncateToWidth(errLines[i] ?? "", errBudget);
 			rows.push(theme.fg("error", `${prefix}${errLine}`));
 		}
 	} else if (isFailedStepState(step.state) && step.outputPreview) {
-		rows.push(theme.fg("error", `      ↳ Output: ${truncateToWidth(step.outputPreview, MAX_ROW_ERROR_COLS)}`));
+		const prefix = "      ↳ Output: ";
+		const outBudget = Math.max(12, safeWidth - visibleWidth(prefix));
+		rows.push(theme.fg("error", `${prefix}${truncateToWidth(step.outputPreview, outBudget)}`));
 	}
 	return rows;
 }
@@ -435,6 +537,7 @@ function selectVisibleSteps(steps: readonly TraceStep[], maxVisibleSteps: number
 function renderThemedTrace(
 	trace: TraceSnapshot | undefined,
 	theme: RenderTheme,
+	width: number,
 	opts?: { maxVisibleSteps?: number | undefined },
 ): string[] {
 	if (!trace) return [];
@@ -458,7 +561,7 @@ function renderThemedTrace(
 				lines.push(theme.fg("dim", `  … ${hiddenSteps} earlier step(s) omitted`));
 			}
 			for (const step of visible) {
-				lines.push(...renderStepRow(step, theme));
+				lines.push(...renderStepRow(step, theme, width));
 			}
 		}
 	} else if (Array.isArray(trace.lines) && trace.lines.length > 0) {
@@ -500,6 +603,7 @@ function formatLiveStatusLine(
 	fallbackText: string | undefined,
 	expanded: boolean,
 	theme: RenderTheme,
+	width: number,
 ): string {
 	if (!live) {
 		const cleaned = fallbackText
@@ -514,7 +618,8 @@ function formatLiveStatusLine(
 
 	const parts: string[] = [];
 	if (!expanded && activeStep) {
-		const target = activeStep.target ? ` ${truncateToWidth(activeStep.target, 36)}` : "";
+		const targetCols = Math.max(20, Math.min(80, width - 44));
+		const target = activeStep.target ? ` ${truncateToWidth(activeStep.target, targetCols)}` : "";
 		const head = theme.fg("accent", `#${activeStep.index + 1} ${truncateToWidth(activeStep.name, MAX_ROW_NAME_COLS)}`);
 		parts.push(head + theme.fg("muted", target));
 	} else if (!expanded || !hasVisibleSteps) {
@@ -556,22 +661,23 @@ interface PartialRunDetails {
 }
 
 /** Render agy_run result across live, failed, and completed states (collapsed & expanded). */
-export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme): string {
+export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme, width = DEFAULT_RENDER_WIDTH): string {
+	const safeWidth = Math.max(1, Math.floor(width));
 	const { content, details, expanded, isPartial, isError } = input;
 	const partial = details as PartialRunDetails | undefined;
 	const d = details as AgyRunDetails | undefined;
 	const trace = partial?.trace;
 	const traceLines = expanded
-		? renderThemedTrace(trace, theme, isPartial ? { maxVisibleSteps: LIVE_VISIBLE_STEPS } : undefined)
+		? renderThemedTrace(trace, theme, safeWidth, isPartial ? { maxVisibleSteps: LIVE_VISIBLE_STEPS } : undefined)
 		: [];
 
 	if (isPartial) {
 		const lastText = [...content].reverse().find((c) => c.type === "text" && typeof c.text === "string")?.text;
-		const statusLine = formatLiveStatusLine(partial?.live, trace, lastText, expanded, theme);
+		const statusLine = formatLiveStatusLine(partial?.live, trace, lastText, expanded, theme, safeWidth);
 		if (!expanded || traceLines.length === 0) {
 			return statusLine;
 		}
-		return [statusLine, "", ...traceLines].join("\n");
+		return [...traceLines, "", statusLine].join("\n");
 	}
 
 	if (isError || !d?.progress) {
@@ -669,4 +775,45 @@ export function renderRunResult(input: RenderRunResultInput, theme: RenderTheme)
 	}
 
 	return lines.join("\n");
+}
+
+/** Width-aware Pi TUI component for agy_run results (adapts to Component.render(width)). */
+export class AgyRunResultComponent implements Component {
+	private input: RenderRunResultInput;
+	private theme: RenderTheme;
+	private cachedWidth: number | undefined;
+	private cachedLines: string[] | undefined;
+
+	constructor(input: RenderRunResultInput, theme: RenderTheme) {
+		this.input = input;
+		this.theme = theme;
+	}
+
+	update(input: RenderRunResultInput, theme: RenderTheme): void {
+		this.input = input;
+		this.theme = theme;
+		this.invalidate();
+	}
+
+	invalidate(): void {
+		this.cachedWidth = undefined;
+		this.cachedLines = undefined;
+	}
+
+	render(width: number): string[] {
+		const safeWidth = Math.max(1, Math.floor(width));
+		if (this.cachedLines && this.cachedWidth === safeWidth) {
+			return this.cachedLines;
+		}
+		const content = renderRunResult(this.input, this.theme, safeWidth);
+		if (!content) {
+			this.cachedWidth = safeWidth;
+			this.cachedLines = [];
+			return this.cachedLines;
+		}
+		const lines = wrapTextWithAnsi(content.replace(/\t/g, "   "), safeWidth);
+		this.cachedWidth = safeWidth;
+		this.cachedLines = lines;
+		return lines;
+	}
 }

@@ -3,6 +3,12 @@
 Tutte le modifiche notevoli dell'estensione `antigravity` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.6.0] — Full tasks and responsive operations
+
+- Show the complete task in the expanded view without duplicating its preview.
+- Move the live status below the operations and refresh elapsed time every second in the TUI.
+- Size operation summaries to the available terminal width and show an output preview when space permits.
+
 ## [0.5.0] — Compact live operations
 
 - Merge running and finished events into one row per operation, with a short target and visible failures.

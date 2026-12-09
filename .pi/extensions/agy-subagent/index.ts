@@ -33,7 +33,7 @@ import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import { CwdLock } from "./lib/parallelism.js";
 import { shapeResponse, type OutputMode } from "./lib/output.js";
 import { formatWorkspaceNotice, snapshotWorkspace, type WorkspaceSnapshot } from "./lib/workspace.js";
-import { renderRunCall, renderRunResult, RunProgressReporter } from "./lib/render.js";
+import { AgyRunResultComponent, renderRunCall, RunProgressReporter } from "./lib/render.js";
 import { RunTrace } from "./lib/trace.js";
 import { isSuccessfulStatus, type AgyRunDetails } from "./lib/types.js";
 import { resolveCwd, toPiUsage } from "./lib/utils.js";
@@ -216,14 +216,18 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 			const trace = new RunTrace({ showToolOutput: cfg.streaming.showToolOutput, cwd });
 			// Live progress: DONE steps always emit, ACTIVE/delta steps are throttled,
 			// and a heartbeat guarantees feedback even when agy is silent inside a
-			// long single step (e.g. one huge agent_response).
+			// long single step (e.g. one huge agent_response). In interactive TUI mode,
+			// a 1s UI tick refreshes elapsed time between events without changing
+			// headless emit/heartbeat semantics.
+			const emitLiveUpdate = (text: string) => {
+				onUpdate?.({
+					content: [{ type: "text", text }],
+					details: { trace: trace.snapshot(), live: reporter.liveSnapshot() },
+				});
+			};
 			const reporter = new RunProgressReporter({
-				emit: (text) => {
-					onUpdate?.({
-						content: [{ type: "text", text }],
-						details: { trace: trace.snapshot(), live: reporter.liveSnapshot() },
-					});
-				},
+				emit: emitLiveUpdate,
+				...(ctx.mode === "tui" ? { onTick: () => emitLiveUpdate(reporter.activeStatusText()) } : {}),
 				throttleMs: cfg.streaming.stepThrottleMs,
 				heartbeatMs: cfg.streaming.heartbeatMs,
 				showToolOutput: cfg.streaming.showToolOutput,
@@ -375,20 +379,18 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		},
 
 		renderResult(result, { expanded, isPartial }, theme, context) {
-			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			text.setText(
-				renderRunResult(
-					{
-						content: result.content,
-						details: result.details,
-						expanded,
-						isPartial,
-						isError: context.isError,
-					},
-					theme,
-				),
-			);
-			return text;
+			const input = {
+				content: result.content,
+				details: result.details,
+				expanded,
+				isPartial,
+				isError: context.isError,
+			};
+			if (context.lastComponent instanceof AgyRunResultComponent) {
+				context.lastComponent.update(input, theme);
+				return context.lastComponent;
+			}
+			return new AgyRunResultComponent(input, theme);
 		},
 	});
 

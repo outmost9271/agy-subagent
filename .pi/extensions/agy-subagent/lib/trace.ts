@@ -2,16 +2,19 @@ import { closeSync, mkdtempSync, openSync, rmdirSync, writeSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { truncateToWidth as piTruncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { AgyEvent, AgyStepUpdate } from "./types.js";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const DEFAULT_MAX_STEPS = 30;
-const MAX_TARGET_COLS = 44;
-const MAX_TOOL_NAME_COLS = 24;
-const MAX_OUTPUT_PREVIEW_COLS = 72;
-const MAX_SUBAGENT_COLS = 56;
+const MAX_TARGET_COLS = 240;
+const MAX_QUERY_COLS = 80;
+const MAX_FALLBACK_VALUE_COLS = 80;
+const MAX_TOOL_NAME_COLS = 32;
+const MAX_OUTPUT_PREVIEW_COLS = 240;
+const MAX_SUBAGENT_COLS = 160;
 const MAX_ERROR_LINES = 3;
-const MAX_ERROR_LINE_COLS = 72;
+const MAX_ERROR_LINE_COLS = 240;
 
 export type TraceStepState = "ACTIVE" | "DONE" | "ERROR" | "CANCELLED" | (string & Record<never, never>);
 
@@ -65,59 +68,17 @@ export function displayText(text: string): string {
 	return stripVTControlCharacters(text.replace(/\r\n/g, "\n")).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 }
 
-function isWideCodePoint(cp: number): boolean {
-	return (
-		cp >= 0x1100 &&
-		(cp <= 0x115f || // Hangul Jamo
-			cp === 0x2329 ||
-			cp === 0x232a ||
-			(cp >= 0x2e80 && cp <= 0x303e) || // CJK radicals / punctuation
-			(cp >= 0x3040 && cp <= 0xa4cf) || // Hiragana, Katakana, CJK Unified, Yi
-			(cp >= 0xac00 && cp <= 0xd7a3) || // Hangul Syllables
-			(cp >= 0xf900 && cp <= 0xfaff) || // CJK Compatibility Ideographs
-			(cp >= 0xfe10 && cp <= 0xfe19) || // Vertical forms
-			(cp >= 0xfe30 && cp <= 0xfe6f) || // CJK Compatibility Forms
-			(cp >= 0xff00 && cp <= 0xff60) || // Fullwidth Forms
-			(cp >= 0xffe0 && cp <= 0xffe6) || // Fullwidth Symbols
-			(cp >= 0x1f300 && cp <= 0x1faff) || // Emoji / symbols
-			(cp >= 0x20000 && cp <= 0x3fffd)) // CJK Extensions
-	);
-}
-
-/** Approximate terminal column width (CJK/fullwidth/emoji = 2, others = 1). */
+/** Terminal column width using pi-tui's grapheme/CJK/ANSI-aware measurement. */
 export function displayWidth(text: string): number {
-	let cols = 0;
-	for (const ch of text) {
-		const cp = ch.codePointAt(0) ?? 0;
-		cols += isWideCodePoint(cp) ? 2 : 1;
-	}
-	return cols;
+	return visibleWidth(text);
 }
 
-/** Truncate single-line text to a conservative terminal column budget. */
+/** Truncate single-line text to a terminal column budget using pi-tui width semantics. */
 export function truncateToWidth(text: string, maxCols: number): string {
 	const cleaned = displayText(text).replace(/\s+/g, " ").trim();
-	if (maxCols <= 1) return cleaned ? "…" : "";
-	let cols = 0;
-	let out = "";
-	for (const ch of cleaned) {
-		const cp = ch.codePointAt(0) ?? 0;
-		const w = isWideCodePoint(cp) ? 2 : 1;
-		if (cols + w > maxCols) {
-			// Back off if needed so appending "…" (1 col) stays within maxCols.
-			while (out.length > 0 && cols + 1 > maxCols) {
-				const chars = [...out];
-				const last = chars.pop() ?? "";
-				const lastCp = last.codePointAt(0) ?? 0;
-				cols -= isWideCodePoint(lastCp) ? 2 : 1;
-				out = chars.join("");
-			}
-			return `${out}…`;
-		}
-		out += ch;
-		cols += w;
-	}
-	return out;
+	if (maxCols <= 0 || !cleaned) return "";
+	// Pi's truncator inserts style resets; snapshots store unstyled text.
+	return displayText(piTruncateToWidth(cleaned, maxCols, "…"));
 }
 
 function collapseInline(text: string, maxCols: number): string {
@@ -184,7 +145,7 @@ export function extractToolTarget(parameters: Record<string, unknown> | undefine
 	const query = firstString(parameters, ["Query", "query", "Pattern", "pattern", "regex"]);
 	if (query) {
 		const scope = firstString(parameters, ["SearchPath", "DirectoryPath", "path", "dir", "cwd"]);
-		const q = collapseInline(query, 24);
+		const q = collapseInline(query, MAX_QUERY_COLS);
 		if (scope) {
 			return collapseInline(`"${q}" in ${shortenPath(scope, cwd)}`, MAX_TARGET_COLS);
 		}
@@ -229,7 +190,7 @@ export function extractToolTarget(parameters: Record<string, unknown> | undefine
 	for (const [key, value] of Object.entries(parameters)) {
 		if (parts.length >= 2) break;
 		if (typeof value === "string" && value.trim()) {
-			parts.push(`${key}=${collapseInline(value, 20)}`);
+			parts.push(`${key}=${collapseInline(value, MAX_FALLBACK_VALUE_COLS)}`);
 		} else if (typeof value === "number" || typeof value === "boolean") {
 			parts.push(`${key}=${String(value)}`);
 		}

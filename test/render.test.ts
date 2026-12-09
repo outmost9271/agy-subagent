@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import {
 	ACTIVE_THROTTLE_MS,
+	AgyRunResultComponent,
 	applyStepUpdate,
 	createRunProgress,
 	describeActiveStep,
@@ -235,11 +237,15 @@ describe("RunProgressReporter (fake clock)", () => {
 		stopped: boolean;
 	}
 
-	function makeReporter(emit: (line: string) => void, over: Partial<{ throttleMs: number; heartbeatMs: number }> = {}) {
+	function makeReporter(
+		emit: (line: string) => void,
+		over: Partial<{ throttleMs: number; heartbeatMs: number; onTick: () => void }> = {},
+	) {
 		let t = 1_000_000;
 		const intervals: FakeInterval[] = [];
 		const reporter = new RunProgressReporter({
 			emit,
+			...(over.onTick ? { onTick: over.onTick } : {}),
 			throttleMs: over.throttleMs ?? 500,
 			heartbeatMs: over.heartbeatMs ?? 10_000,
 			now: () => t,
@@ -345,6 +351,43 @@ describe("RunProgressReporter (fake clock)", () => {
 		expect(intervals[0]?.stopped).toBe(true);
 	});
 
+	it("fires onTick every second without new events while preserving 10s heartbeat emit semantics", () => {
+		const emitted: string[] = [];
+		const tickElapsed: number[] = [];
+		const { reporter, advance, fireHeartbeatChecks, intervals } = makeReporter((l) => emitted.push(l), {
+			onTick: () => {
+				tickElapsed.push(Math.floor(reporter.liveSnapshot().elapsedSeconds));
+			},
+		});
+		reporter.startHeartbeat();
+		expect(intervals.length).toBe(1);
+
+		for (let sec = 1; sec <= 3; sec += 1) {
+			advance(1_000);
+			fireHeartbeatChecks();
+		}
+		expect(tickElapsed).toEqual([1, 2, 3]);
+		expect(emitted).toHaveLength(0);
+
+		// Same second does not trigger a duplicate tick.
+		advance(200);
+		fireHeartbeatChecks();
+		expect(tickElapsed).toEqual([1, 2, 3]);
+
+		// Reaching 10s emits a single heartbeat and does not double-fire onTick in the same tick.
+		advance(7_000);
+		fireHeartbeatChecks();
+		expect(emitted).toHaveLength(1);
+		expect(tickElapsed).toEqual([1, 2, 3]);
+
+		// Stopping detaches the single interval so no further ticks fire.
+		reporter.stopHeartbeat();
+		expect(intervals[0]?.stopped).toBe(true);
+		advance(2_000);
+		fireHeartbeatChecks();
+		expect(tickElapsed).toEqual([1, 2, 3]);
+	});
+
 	it("snapshot mirrors the folded progress", () => {
 		const { reporter } = makeReporter(() => {});
 		reporter.onEvent({
@@ -388,15 +431,26 @@ describe("renderRunCall", () => {
 		expect(expandedShort).toBe('agy_run "fix tests" · model=m1');
 	});
 
-	it("shows a bounded Task block for long/multiline prompts and strips terminal escapes", () => {
-		const longPrompt = Array.from({ length: 12 }, (_, i) => `\x1b[31mline ${i + 1}\x1b[0m`).join("\n");
-		const out = renderRunCall({ prompt: longPrompt }, true, PLAIN_THEME);
+	it("shows the full multiline/long Task when expanded, strips escapes, and omits duplicate header summary", () => {
+		const longPrompt = Array.from(
+			{ length: 12 },
+			(_, i) => `\x1b[31mline ${i + 1}: ${"detail-".repeat(8)}end-${i + 1}\x1b[0m`,
+		).join("\r\n");
+		const out = renderRunCall({ prompt: longPrompt, cwd: "/repo", model: "m1" }, true, PLAIN_THEME);
+		const lines = out.split("\n");
+		expect(lines[0]).toBe("agy_run /repo · model=m1");
+		expect(lines[0]).not.toContain("line 1");
 		expect(out).toContain("Task:");
-		expect(out).toContain("  line 1");
-		expect(out).toContain("  line 6");
-		expect(out).not.toContain("  line 7");
-		expect(out).toContain("+6 more line(s)");
+		expect(out).toContain("  line 1: ");
+		expect(out).toContain("  line 7: ");
+		expect(out).toContain("  line 12: ");
+		expect(out).toContain("end-12");
+		expect(out).not.toContain("more line(s)");
 		expect(out).not.toContain("\x1b");
+		expect(out).not.toContain("\r");
+
+		const noMeta = renderRunCall({ prompt: "first line\nsecond line" }, true, PLAIN_THEME);
+		expect(noMeta).toBe("agy_run\nTask:\n  first line\n  second line");
 	});
 });
 
@@ -454,9 +508,17 @@ describe("renderRunResult", () => {
 		expect(expanded).toContain("↳ Error: 1 test failed");
 		expect(expanded).toContain("▸ #3 edit_file lib/render.ts running…");
 		expect(expanded).toContain("Raw log: /tmp/pi-agy-trace-123/events.jsonl");
+
+		// Expanded live status bar sits below Operations and Raw log.
+		const opsIdx = expanded.indexOf("Operations (3) · 1 failed:");
+		const logIdx = expanded.indexOf("Raw log: /tmp/pi-agy-trace-123/events.jsonl");
+		const statusIdx = expanded.indexOf("▸ running… · 1 done · 1 failed · 3.2k in/400 out · 18s");
+		expect(opsIdx).toBeGreaterThanOrEqual(0);
+		expect(logIdx).toBeGreaterThan(opsIdx);
+		expect(statusIdx).toBeGreaterThan(logIdx);
 	});
 
-	it("keeps operation rows compact for 80-col terminals, omits output on DONE rows, and keeps failure reasons", () => {
+	it("adapts operation rows via Component.render(width) across 80 and 140 cols for English and Chinese", () => {
 		const trace: TraceSnapshot = {
 			version: 2,
 			steps: [
@@ -466,7 +528,7 @@ describe("renderRunResult", () => {
 					name: "run_command",
 					stepType: "tool",
 					target: "npm run very-long-script-name --with-many-flags-and-arguments-that-would-wrap",
-					outputPreview: "SHOULD_NOT_APPEAR_IN_DONE_ROW verbose stdout",
+					outputPreview: "PASS test/render.test.ts (24 tests passed)",
 					outputLines: 80,
 					durationSeconds: 1.8,
 				},
@@ -475,8 +537,8 @@ describe("renderRunResult", () => {
 					state: "DONE",
 					name: "read_file",
 					stepType: "tool",
-					target: "文档目录/非常长的中文文件路径/用来验证窄终端下不会换行折行.ts",
-					outputPreview: "SHOULD_NOT_APPEAR_EITHER",
+					target: "文档目录/非常长的中文文件路径/用来验证宽终端展示更多内容而窄终端保持单行.ts",
+					outputPreview: "导出 renderRunResult 与 AgyRunResultComponent 组件实现",
 					outputLines: 200,
 					durationSeconds: 0.2,
 				},
@@ -498,10 +560,20 @@ describe("renderRunResult", () => {
 			warning: "The local event log reached its size limit; later events were not saved.",
 		};
 
-		const expanded = renderRunResult(
+		const component = new AgyRunResultComponent(
 			{
 				content: [{ type: "text", text: "running" }],
-				details: { trace },
+				details: {
+					trace,
+					live: {
+						stepIndex: 2,
+						doneSteps: 2,
+						tokensIn: 1200,
+						tokensOut: 300,
+						charsGenerated: 0,
+						elapsedSeconds: 18,
+					},
+				},
 				expanded: true,
 				isPartial: true,
 				isError: false,
@@ -509,20 +581,63 @@ describe("renderRunResult", () => {
 			PLAIN_THEME,
 		);
 
-		// Success rows do not repeat tool output text.
-		expect(expanded).not.toContain("SHOULD_NOT_APPEAR_IN_DONE_ROW");
-		expect(expanded).not.toContain("SHOULD_NOT_APPEAR_EITHER");
-		// Failed step without structured error still surfaces its output reason.
-		expect(expanded).toContain("↳ Output: AssertionError: expected 1 to be 2");
-		expect(expanded).toContain("Raw log (full details): /tmp/trace/events.jsonl");
-		expect(expanded).toContain("⚠ The local event log reached its size limit");
+		const narrowLines = component.render(80);
+		const narrowText = narrowLines.join("\n");
+		const wideLines = component.render(140);
 
-		// Step header rows fit cleanly within an 80-column terminal (ASCII and CJK).
-		const stepRows = expanded.split("\n").filter((l) => /^\s+[✓✗▸] #\d+/.test(l));
-		expect(stepRows).toHaveLength(3);
-		for (const row of stepRows) {
+		// Narrow (80 cols): single-line step rows, no DONE output preview, preserves status & failure hint.
+		expect(narrowText).not.toContain("PASS test/render.test.ts");
+		expect(narrowText).not.toContain("导出 renderRunResult");
+		expect(narrowText).toContain("↳ Output: AssertionError: expected 1 to be 2");
+		expect(narrowText).toContain("Raw log (full details): /tmp/trace/events.jsonl");
+		expect(narrowText).toContain("⚠ The local event log reached its size limit");
+
+		const narrowStepRows = narrowLines.filter((l) => /^\s+[✓✗▸] #\d+/.test(l));
+		expect(narrowStepRows).toHaveLength(3);
+		for (const line of narrowLines) {
+			expect(visibleWidth(line)).toBeLessThanOrEqual(80);
+		}
+		for (const row of narrowStepRows) {
 			expect(displayWidth(row)).toBeLessThanOrEqual(80);
 		}
+
+		// Wide (140 cols): single-line step rows, shows more target AND single-line DONE output previews.
+		const wideStepRows = wideLines.filter((l) => /^\s+[✓✗▸] #\d+/.test(l));
+		expect(wideStepRows).toHaveLength(3);
+		for (const line of wideLines) {
+			expect(visibleWidth(line)).toBeLessThanOrEqual(140);
+		}
+		expect(wideStepRows[0]).toContain("--with-many-flags-and-arguments");
+		expect(wideStepRows[0]).toContain("→ PASS test/render.test.ts (24 tests passed)");
+		expect(wideStepRows[0]).toContain("(1.8s)");
+		expect(wideStepRows[1]).toContain("用来验证宽终端展示更多内容而窄终端");
+		expect(wideStepRows[1]).toContain("→ 导出 renderRunResult");
+		expect(wideStepRows[1]).toContain("(0.2s)");
+		expect(visibleWidth(wideStepRows[0]!)).toBeGreaterThan(visibleWidth(narrowStepRows[0]!));
+		expect(visibleWidth(wideStepRows[1]!)).toBeGreaterThan(visibleWidth(narrowStepRows[1]!));
+
+		// Updating component invalidates cache and refreshes elapsed seconds.
+		component.update(
+			{
+				content: [{ type: "text", text: "running" }],
+				details: {
+					trace,
+					live: {
+						stepIndex: 2,
+						doneSteps: 2,
+						tokensIn: 1200,
+						tokensOut: 300,
+						charsGenerated: 0,
+						elapsedSeconds: 19,
+					},
+				},
+				expanded: true,
+				isPartial: true,
+				isError: false,
+			},
+			PLAIN_THEME,
+		);
+		expect(component.render(140).join("\n")).toContain("19s");
 	});
 
 	it("uses a shorter recent window while running and shows more steps once completed", () => {
