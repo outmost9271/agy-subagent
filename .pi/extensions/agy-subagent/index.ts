@@ -28,6 +28,7 @@ import {
 	skipPermissionsBlocked,
 } from "./lib/config.js";
 import { agyBinary, runAgyCommand, runAgyStream } from "./lib/process.js";
+import { registerAgyQuota } from "./lib/quota.js";
 import { diagnoseNoResult, formatBinaryNotFound, validateJsonSchema, validatePrompt } from "./lib/diagnostics.js";
 import { formatDoctorReport, runDoctor } from "./lib/doctor.js";
 import { CwdLock } from "./lib/parallelism.js";
@@ -105,6 +106,7 @@ const AGY_LIST_PARAMS = Type.Object({});
 export default function antigravityExtension(pi: ExtensionAPI) {
 	// Serializes agy runs on the same cwd (agy mutates the shared workspace).
 	const cwdLock = new CwdLock();
+	const quota = registerAgyQuota(pi);
 	// Conversation memory: rebuilt from the session branch on (re)start, extended
 	// after every successful run. Branch order is chronological, so the last
 	// record per cwd is the most recent conversation for that directory.
@@ -130,6 +132,7 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 		],
 		parameters: AGY_RUN_PARAMS,
 		async execute(_toolCallId, params, signal, onUpdate, ctx) {
+			const quotaRun = ctx.mode === "tui" ? quota.trackRun() : undefined;
 			// Project config (optional .pi/antigravity.json): precedence is explicit
 			// tool parameters > project config > built-in defaults.
 			const cfgLoaded = await loadConfig(resolve(ctx.cwd, ANTIGRAVITY_CONFIG_REL));
@@ -243,10 +246,12 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 					timeoutMs: timeoutMin * 60_000 + 15_000,
 					signal,
 					onEvent: (event) => {
+						if (event?.event === "init") quotaRun?.onInit(cwd, event.init?.model);
 						trace.add(event);
 						reporter.onEvent(event);
 					},
 				});
+				quotaRun?.onInit(cwd, outcome.init?.model);
 				// Diffstat while still holding the per-cwd lock (read-only git;
 				// silent fallback when cwd is not a git work tree).
 				if (outcome.result) {
@@ -290,6 +295,8 @@ export default function antigravityExtension(pi: ExtensionAPI) {
 						(outcome.stderrTail.length ? `\nDiagnostics tail:\n${outcome.stderrTail.join("\n").slice(-800)}` : ""),
 				);
 			}
+
+			quotaRun?.onSuccess(cwd, opts.model, result.usage);
 
 			// Output policy: "full" (default) passes the response through verbatim;
 			// "tail" truncates to the configured thresholds and saves the full text.

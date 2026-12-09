@@ -1,0 +1,22 @@
+{
+	"command": {
+		"data": {
+			"groups": [
+				{
+					"id": "display-name-not-used-for-matching",
+					"buckets": [
+						{ "id": "gemini-weekly", "remaining_fraction": 0.85, "reset_time": "2026-01-07T14:00:00Z" },
+						{ "id": "gemini-5h-extra", "remaining_fraction": 0.33 },
+						{ "id": "gemini-5h", "remaining_fraction": 0.8, "reset_time": "2026-01-01T01:40:00Z" }
+					]
+				},
+				{
+					"buckets": [
+						{ "id": "3p-weekly", "remaining_fraction": 1, "reset_time": "not-a-timestamp" },
+						{ "id": "3p-5h", "remaining_fraction": 0 }
+					]
+				}
+			]
+		}
+	}
+}

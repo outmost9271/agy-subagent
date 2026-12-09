@@ -8,7 +8,7 @@
 Come pacchetto pi direttamente da GitHub:
 
 ```bash
-pi install git:github.com/outmost9271/agy-subagent@v0.6.3
+pi install git:github.com/outmost9271/agy-subagent@v0.6.4
 ```
 
 Come estensione project-local (questo repository): pi carica automaticamente
@@ -22,6 +22,10 @@ l'estensione vive interamente in `.pi/extensions/` di questo repository.
 - Autenticazione: eseguire `agy` in modalità interattiva una volta (credenziali nel keyring di Windows),
   oppure configurare headless auth con `modelProvider: "gemini"` + `GEMINI_API_KEY`
   (in `~/.gemini/antigravity-cli/settings.json` — file di Antigravity, non di pi).
+
+## Quota AGY nel footer
+
+I badge della quota sono visibili solo nella TUI, dopo un `agy_run` con un modello Antigravity riconosciuto. Per visualizzarli serve l'estensione separata [pi-footer v0.1.0](https://github.com/outmost9271/pi-footer/tree/v0.1.0). I dati della quota restano in memoria per la durata della sessione.
 
 ## Tool registrati
 

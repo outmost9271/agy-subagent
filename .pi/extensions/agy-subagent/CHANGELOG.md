@@ -3,6 +3,10 @@
 Tutte le modifiche notevoli dell'estensione `agy-subagent` sono documentate qui.
 Formato basato su [Keep a Changelog](https://keepachangelog.com/), versionamento semantico.
 
+## [0.6.4] — AGY quota provider
+
+- Publish per-session AGY quota badges to the shared `pi-footer` renderer in TUI mode.
+
 ## [0.6.3] — Rename the package to agy-subagent
 
 - Rename the repository and Pi package to `agy-subagent`. Existing tool names and settings stay the same.
